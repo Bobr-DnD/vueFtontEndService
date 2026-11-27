@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftIcon, HandRaisedIcon } from '@heroicons/vue/24/solid'
 
 import { socket, reconnectCount } from '@ws/webSocket'
+import { notify } from '@utils/notification'
 import { useSessionStore } from '@/stores/sessionStore'
 import { useFightStore } from '@/stores/fightStore'
 
@@ -35,21 +36,33 @@ const diceModalHidden = ref(true)
 // move. Toggling this off also cancels anything mid-pick.
 const moveModeActive = ref(false)
 
-function doJoin() {
-    fightStore.joinFight(sessionId.value, isGM.value ? fightIdParam.value : null)
+// Both steps below race the SAME startup condition: a fresh page load (or a
+// reconnect) fires session:connectCharacter/fight:join before the parent
+// view's own session:join has finished registering this socket as a room
+// member server-side. Each one retries briefly on its own ack rather than
+// either hanging forever on a single mistimed attempt (that's what made the
+// GM view "freeze" - fight:join used to have no retry at all) or showing a
+// scary error for something that resolves itself moments later.
+const RETRY_DELAY_MS = 300
+const RETRY_LIMIT = 5
+
+function doJoin(attempt = 0) {
+    fightStore.joinFight(sessionId.value, isGM.value ? fightIdParam.value : null, (ack) => {
+        if (ack?.ok === false && attempt < RETRY_LIMIT) {
+            setTimeout(() => doJoin(attempt + 1), RETRY_DELAY_MS)
+            return
+        }
+        if (ack?.ok === false) {
+            notify({ message: 'Не вдалося приєднатися до бою. Спробуйте оновити сторінку.', type: 'error' })
+        }
+    })
 }
 
 // CharacterPageView disconnects the character from the session member when
 // it unmounts (session:disconnectCharacter) - which happens the moment the
 // player navigates here via "Open Fight". Without reconnecting it, the room
 // member's userId stays null, so the server never adds this character as a
-// fight participant and never recognizes moves as "your own token". The ack
-// callback matters: connectCharacter awaits a DB call before the userId is
-// actually set, so joining the fight immediately after firing-and-forgetting
-// the connect would race it.
-const CONNECT_RETRY_DELAY_MS = 300
-const CONNECT_RETRY_LIMIT = 5
-
+// fight participant and never recognizes moves as "your own token".
 function connectThenJoin(attempt = 0) {
     if (!characterId.value) {
         doJoin()
@@ -57,23 +70,37 @@ function connectThenJoin(attempt = 0) {
     }
 
     socket.emit('session:connectCharacter', sessionId.value, characterId.value, (ack) => {
-        // ok:false here most often means this socket isn't registered as a
-        // session member *yet* - session:join (done by the parent
-        // SessionGenericView) also awaits a DB call before the room
-        // membership is actually in place, so a fresh page load can have
-        // this fire before that's done. Retrying briefly covers that startup
-        // race instead of silently never adding this character to the fight.
-        if (ack?.ok === false && attempt < CONNECT_RETRY_LIMIT) {
-            setTimeout(() => connectThenJoin(attempt + 1), CONNECT_RETRY_DELAY_MS)
+        if (ack?.ok === false && attempt < RETRY_LIMIT) {
+            setTimeout(() => connectThenJoin(attempt + 1), RETRY_DELAY_MS)
+            return
+        }
+        if (ack?.ok === false) {
+            notify({ message: 'Не вдалося приєднати персонажа до сесії. Спробуйте оновити сторінку.', type: 'error' })
             return
         }
         doJoin()
     })
 }
 
-onMounted(connectThenJoin)
+// character:updateData (used below for self health edits) only notifies the
+// owning character's own socket via a plain character:updateDataNotify, not
+// the shared session - sessionStore only refreshes on session:updateDataNotify
+// (the admin-facing event), so without this, editing your own health here
+// would persist server-side but silently never show the new value until an
+// unrelated full session refresh happened to occur.
+function onCharacterUpdateDataNotify(character) {
+    if (!characterId.value || character?.id !== characterId.value) return
+    const idx = sessionStore.session.characters.findIndex(c => c.id === character.id)
+    if (idx !== -1) sessionStore.session.characters[idx] = character
+}
+
+onMounted(() => {
+    socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
+    connectThenJoin()
+})
 
 onBeforeUnmount(() => {
+    socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
     fightStore.leaveFight()
     if (characterId.value) socket.emit('session:disconnectCharacter', sessionId.value)
 })
@@ -133,6 +160,23 @@ function onUpdateEnemyHealth({ healthId, value }) {
     fightStore.adminUpdate(sessionId.value, fight.value.id, [{ op: 'replace', path: '/enemies', value: enemies }])
 }
 
+// A character's health lives on the Character document, not the Fight
+// document - this goes through the same character:updateData path the
+// regular character page uses, completely separate from fightStore.adminUpdate.
+function onUpdateCharacterHealth({ healthId, value }) {
+    if (!myCharacter.value) return
+
+    const health = myCharacter.value.health.map(h => h.id === healthId
+        ? { ...h, value: Math.max(h.min ?? 0, Math.min(h.max, value)) }
+        : h)
+
+    socket.emit('character:updateData', {
+        id: myCharacter.value.id,
+        ops: [{ op: 'replace', path: '/health', value: health }],
+        message: null
+    })
+}
+
 function goBack() {
     router.back()
 }
@@ -155,17 +199,19 @@ function goBack() {
                     :allCharacters="sessionStore.session.characters" :isAdmin="isGM" :selectedEnemyId="selectedEnemyId"
                     @select="selectedEnemyId = $event">
                     <template #actions>
-                        <button @click="toggleMoveMode" :class="moveModeActive ? 'bg-state-success text-state-text-white' : 'bg-brand-surface text-brand-text'"
-                            class="flex items-center gap-1 px-3 h-10 rounded-lg md:hover:cursor-pointer">
-                            <HandRaisedIcon class="w-5 h-5" />
-                            <span class="text-sm">{{ moveModeActive ? 'Рух: увімкнено' : 'Рух: вимкнено' }}</span>
-                        </button>
-
                         <button @click="goBack"
                             class="flex items-center gap-1 px-3 h-10 rounded-lg bg-brand-surface text-brand-text md:hover:cursor-pointer">
                             <ArrowLeftIcon class="w-5 h-5" />
                             <span class="text-sm">Назад</span>
                         </button>
+
+                        <button @click="toggleMoveMode"
+                            :class="moveModeActive ? 'bg-state-success text-state-text-white' : 'bg-brand-surface text-brand-text'"
+                            class="flex items-center gap-1 px-3 h-10 rounded-lg md:hover:cursor-pointer">
+                            <HandRaisedIcon class="w-5 h-5" />
+                            <span class="text-sm">{{ moveModeActive ? 'Рух: увімкнено' : 'Рух: вимкнено' }}</span>
+                        </button>
+
                     </template>
                 </EnemyBar>
 
@@ -175,13 +221,13 @@ function goBack() {
                         @move-to-tile="onMoveToTile" />
                 </div>
 
-                <div class="p-2 grid grid-cols-1 lg:grid-cols-[1fr_200px] gap-2">
+                <div class="p-2 grid grid-cols-1 lg:grid-cols-[1fr_200px] gap-2 h-56 shrink-0">
                     <FightStatsPanel :isAdmin="isGM" :selectedEnemy="selectedEnemy" :character="myCharacter"
                         :perks="sessionStore.session.perks" :entities="sessionStore.session.entities"
-                        @update-enemy-health="onUpdateEnemyHealth" />
+                        @update-enemy-health="onUpdateEnemyHealth" @update-character-health="onUpdateCharacterHealth" />
 
                     <button @click="diceModalHidden = false"
-                        class="h-full min-h-[96px] flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-brand-surface bg-brand-base text-brand-text font-gothic md:hover:bg-brand-surface md:hover:cursor-pointer">
+                        class="h-full flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-brand-surface bg-brand-base text-brand-text font-gothic md:hover:bg-brand-surface md:hover:cursor-pointer">
                         <span class="text-3xl">🎲</span>
                         <span class="text-sm">Кинути кубик</span>
                     </button>

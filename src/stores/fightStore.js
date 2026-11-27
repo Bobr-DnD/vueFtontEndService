@@ -43,9 +43,9 @@ export const useFightStore = defineStore('fight', () => {
     // exact fight instead of "whichever one happens to be flagged active",
     // so editing the board always targets the fight you actually navigated
     // to. Players never pass it: they only ever see the session's active fight.
-    function joinFight(sessionId, fightId = null) {
+    function joinFight(sessionId, fightId = null, callback) {
         isLoading.value = true
-        socket.emit('fight:join', { sessionId, fightId })
+        socket.emit('fight:join', { sessionId, fightId }, callback)
     }
 
     function leaveFight() {

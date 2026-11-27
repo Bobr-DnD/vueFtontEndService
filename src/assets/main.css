@@ -91,6 +91,18 @@ body,
   background: linear-gradient(180deg, #168e3e 0%, #063912 100%);
 }
 
+/* Same thin/gradient look as .auto-hide-scroll, but always shown rather than
+   only revealed on hover/focus - for places where the scrollbar itself is
+   meant to be a visible, permanent affordance that content scrolls. */
+.styled-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--brand-accent)) rgba(255, 255, 255, 0);
+}
+
+.styled-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #168e3e 0%, #063912 100%);
+}
+
 @media (min-width: 768px) {
   .modal-overlay:hover {
     cursor: pointer;
