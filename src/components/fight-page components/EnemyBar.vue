@@ -42,21 +42,32 @@ function characterOf(participant) {
 </script>
 
 <template>
-    <div class="flex items-stretch gap-2 p-2 bg-brand-base border-b-2 border-brand-accent font-gothic">
+    <div
+        class="h-full flex flex-col gap-2 p-2 rounded-xl border-2 border-brand-surface bg-brand-base font-gothic">
 
-        <div class="flex-1 min-w-0 flex gap-2 overflow-x-auto styled-scroll">
+        <div class="shrink-0 flex justify-center flex-wrap gap-2">
+            <slot name="actions" />
 
-            <!-- Enemies are admin-selectable (drives the stats panel below);
-                 characters are informational only, no click handler.
-                 Fixed height + internally-scrolling health list: without this,
-                 a card's height (and so the whole bar's, and so how much
-                 vertical room is left for BattleMap below it) depended on how
-                 many health fields that particular enemy/character happens to
-                 have, making the map visibly resize/rescale between fights. -->
+            <button v-for="opt in FILTERS" :key="opt.value" @click="filter = opt.value" :class="filter === opt.value
+                ? 'bg-brand-accent text-brand-text'
+                : 'bg-brand-surface text-brand-faint'"
+                class="px-2 py-1.5 rounded-lg text-xs whitespace-nowrap md:hover:cursor-pointer">{{ opt.label
+                }}</button>
+
+        </div>
+
+        <!-- Enemies are admin-selectable (drives the stats panel below);
+             characters are informational only, no click handler.
+             Fixed card height + internally-scrolling health list: without
+             this, a card's height depended on how many health fields that
+             particular enemy/character happens to have, making the list
+             jump around as you scroll between fights. -->
+        <div class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto styled-scroll pr-1">
+
             <template v-if="showEnemies">
                 <div v-for="enemy in enemies" :key="enemy.id" @click="isAdmin && emit('select', enemy.id)"
                     :class="[selectedEnemyId === enemy.id ? 'border-brand-accent-hover' : 'border-brand-surface', isAdmin && 'md:hover:cursor-pointer']"
-                    class="shrink-0 w-56 h-32 p-2 rounded-xl border-2 bg-brand-surface text-brand-text flex flex-col">
+                    class="shrink-0 w-full h-28 p-2 rounded-xl border-2 bg-brand-surface text-brand-text flex flex-col">
 
                     <div class="flex items-center gap-2 mb-1 shrink-0">
                         <img v-if="enemy.image" :src="enemy.image" :alt="enemy.name"
@@ -79,7 +90,7 @@ function characterOf(participant) {
 
             <template v-if="showCharacters">
                 <div v-for="participant in participants" :key="participant.character"
-                    class="shrink-0 w-56 h-32 p-2 rounded-xl border-2 border-brand-surface bg-brand-surface/60 text-brand-text flex flex-col">
+                    class="shrink-0 w-full p-2 rounded-xl border-2 border-brand-surface bg-brand-surface/60 text-brand-text flex flex-col">
 
                     <div class="flex items-center gap-2 mb-1 shrink-0">
                         <img v-if="characterOf(participant)?.image" :src="characterOf(participant).image"
@@ -101,18 +112,6 @@ function characterOf(participant) {
             </template>
 
             <div v-if="nothingToShow" class="text-brand-faint text-sm p-2 self-center">Ще нікого немає</div>
-        </div>
-
-        <div class="flex flex-col gap-4 justify-center shrink-0 pl-2 border-l-2 border-brand-surface">
-            <button v-for="opt in FILTERS" :key="opt.value" @click="filter = opt.value" :class="filter === opt.value
-                ? 'bg-brand-accent text-brand-text'
-                : 'bg-brand-surface text-brand-faint'"
-                class="px-2 py-1.5 rounded-lg text-xs whitespace-nowrap md:hover:cursor-pointer">{{ opt.label
-                }}</button>
-        </div>
-
-        <div v-if="$slots.actions" class="flex flex-col justify-center gap-4 shrink-0 pl-2 border-l-2 border-brand-surface">
-            <slot name="actions" />
         </div>
 
     </div>

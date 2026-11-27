@@ -195,42 +195,53 @@ function goBack() {
             </div>
 
             <template v-else>
-                <EnemyBar :enemies="fight.enemies" :participants="fight.participants"
-                    :allCharacters="sessionStore.session.characters" :isAdmin="isGM" :selectedEnemyId="selectedEnemyId"
-                    @select="selectedEnemyId = $event">
-                    <template #actions>
-                        <button @click="goBack"
-                            class="flex items-center gap-1 px-3 h-10 rounded-lg bg-brand-surface text-brand-text md:hover:cursor-pointer">
-                            <ArrowLeftIcon class="w-5 h-5" />
-                            <span class="text-sm">Назад</span>
+                <div class="flex-1 min-h-0 flex gap-2 p-2">
+
+                    <div class="flex-1 min-w-0 flex flex-col gap-2">
+                        <div class="flex-1 min-h-0">
+                            <BattleMap :fight="fight" :characters="sessionStore.session.characters"
+                                :pickedToken="pickedToken" :canMoveToken="canMoveToken" :myCharacterId="characterId"
+                                @pick-token="onPickToken" @move-to-tile="onMoveToTile" />
+                        </div>
+
+                        <div class="h-56 shrink-0">
+                            <FightStatsPanel :isAdmin="isGM" :selectedEnemy="selectedEnemy" :character="myCharacter"
+                                :perks="sessionStore.session.perks" :entities="sessionStore.session.entities"
+                                @update-enemy-health="onUpdateEnemyHealth"
+                                @update-character-health="onUpdateCharacterHealth" />
+                        </div>
+                    </div>
+
+                    <div class="w-64 shrink-0 flex flex-col gap-2">
+                        <div class="flex-1 min-h-0">
+                            <EnemyBar :enemies="fight.enemies" :participants="fight.participants"
+                                :allCharacters="sessionStore.session.characters" :isAdmin="isGM"
+                                :selectedEnemyId="selectedEnemyId" @select="selectedEnemyId = $event">
+                                <template #actions>
+                                    <button @click="goBack"
+                                        class="flex items-center gap-1 px-3 h-10 rounded-lg bg-brand-surface text-brand-text md:hover:cursor-pointer">
+                                        <ArrowLeftIcon class="w-5 h-5" />
+                                        <span class="text-sm">Назад</span>
+                                    </button>
+
+                                    <button @click="toggleMoveMode"
+                                        :class="moveModeActive ? 'bg-state-success text-state-text-white' : 'bg-brand-surface text-brand-text'"
+                                        class="flex items-center gap-1 px-3 h-10 rounded-lg md:hover:cursor-pointer">
+                                        
+                                        <span class="text-sm">{{ moveModeActive ? 'Рух: увімкнено' : 'Рух: вимкнено'
+                                            }}</span>
+                                    </button>
+                                </template>
+                            </EnemyBar>
+                        </div>
+
+                        <button @click="diceModalHidden = false"
+                            class="h-28 shrink-0 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-brand-surface bg-brand-base text-brand-text font-gothic md:hover:bg-brand-surface md:hover:cursor-pointer">
+                            <span class="text-3xl">🎲</span>
+                            <span class="text-sm">Кинути кубик</span>
                         </button>
+                    </div>
 
-                        <button @click="toggleMoveMode"
-                            :class="moveModeActive ? 'bg-state-success text-state-text-white' : 'bg-brand-surface text-brand-text'"
-                            class="flex items-center gap-1 px-3 h-10 rounded-lg md:hover:cursor-pointer">
-                            <HandRaisedIcon class="w-5 h-5" />
-                            <span class="text-sm">{{ moveModeActive ? 'Рух: увімкнено' : 'Рух: вимкнено' }}</span>
-                        </button>
-
-                    </template>
-                </EnemyBar>
-
-                <div class="flex-1 p-2 min-h-0">
-                    <BattleMap :fight="fight" :characters="sessionStore.session.characters" :pickedToken="pickedToken"
-                        :canMoveToken="canMoveToken" :myCharacterId="characterId" @pick-token="onPickToken"
-                        @move-to-tile="onMoveToTile" />
-                </div>
-
-                <div class="p-2 grid grid-cols-1 lg:grid-cols-[1fr_200px] gap-2 h-56 shrink-0">
-                    <FightStatsPanel :isAdmin="isGM" :selectedEnemy="selectedEnemy" :character="myCharacter"
-                        :perks="sessionStore.session.perks" :entities="sessionStore.session.entities"
-                        @update-enemy-health="onUpdateEnemyHealth" @update-character-health="onUpdateCharacterHealth" />
-
-                    <button @click="diceModalHidden = false"
-                        class="h-full flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-brand-surface bg-brand-base text-brand-text font-gothic md:hover:bg-brand-surface md:hover:cursor-pointer">
-                        <span class="text-3xl">🎲</span>
-                        <span class="text-sm">Кинути кубик</span>
-                    </button>
                 </div>
             </template>
 
