@@ -12,7 +12,7 @@ const store = useSessionStore()
 const authStore = useAuthStore()
 
 onMounted(async () => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'admin') })
     store.loadSession(sessionId)
 })
 
@@ -21,7 +21,7 @@ onBeforeUnmount(() => {
 })
 
 watch(reconnectCount, () => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'admin') })
     store.loadSession(sessionId)
 })
 

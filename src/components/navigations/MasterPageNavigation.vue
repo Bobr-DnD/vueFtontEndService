@@ -41,6 +41,13 @@ const sessionId = useRoute().params.sessionId
             Персонажі
         </RouterLink>
 
+        <RouterLink :to="'/admin/' + sessionId + '/enemies'"
+            class="relative text-brand-accent-hover font-semibold tracking-wide
+           after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-0 after:h-[3px]
+           after:bg-brand-accent-hover md:hover:after:w-full after:transition-[width] after:duration-400 after:ease-out">
+            Вороги
+        </RouterLink>
+
         <RouterLink :to="'/admin/' + sessionId + '/entities'"
             class="relative text-brand-accent-hover font-semibold tracking-wide
            after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-0 after:h-[3px]

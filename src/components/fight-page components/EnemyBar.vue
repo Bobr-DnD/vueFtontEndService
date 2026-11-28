@@ -2,8 +2,9 @@
 import { ref, computed } from 'vue'
 
 const props = defineProps({
-    enemies: { type: Array, default: () => [] },
+    enemies: { type: Array, default: () => [] }, // fight.enemies - {enemy: id, position} entries
     participants: { type: Array, default: () => [] }, // fight.participants
+    allEnemies: { type: Array, default: () => [] }, // sessionStore.session.enemies, to resolve name/image/health
     allCharacters: { type: Array, default: () => [] }, // sessionStore.session.characters, to resolve name/image/health
     isAdmin: { type: Boolean, default: false },
     selectedEnemyId: { type: String, default: null }
@@ -39,6 +40,10 @@ function healthColor(h) {
 function characterOf(participant) {
     return props.allCharacters.find(c => c.id === participant.character)
 }
+
+function enemyOf(entry) {
+    return props.allEnemies.find(e => e.id === entry.enemy)
+}
 </script>
 
 <template>
@@ -65,18 +70,18 @@ function characterOf(participant) {
         <div class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto styled-scroll pr-1">
 
             <template v-if="showEnemies">
-                <div v-for="enemy in enemies" :key="enemy.id" @click="isAdmin && emit('select', enemy.id)"
-                    :class="[selectedEnemyId === enemy.id ? 'border-brand-accent-hover' : 'border-brand-surface', isAdmin && 'md:hover:cursor-pointer']"
+                <div v-for="entry in enemies" :key="entry.enemy" @click="isAdmin && emit('select', entry.enemy)"
+                    :class="[selectedEnemyId === entry.enemy ? 'border-brand-accent-hover' : 'border-brand-surface', isAdmin && 'md:hover:cursor-pointer']"
                     class="shrink-0 w-full h-28 p-2 rounded-xl border-2 bg-brand-surface text-brand-text flex flex-col">
 
                     <div class="flex items-center gap-2 mb-1 shrink-0">
-                        <img v-if="enemy.image" :src="enemy.image" :alt="enemy.name"
+                        <img v-if="enemyOf(entry)?.image" :src="enemyOf(entry).image" :alt="enemyOf(entry)?.name"
                             class="w-8 h-8 rounded-full object-cover" />
-                        <span class="font-semibold truncate">{{ enemy.name }}</span>
+                        <span class="font-semibold truncate">{{ enemyOf(entry)?.name ?? '?' }}</span>
                     </div>
 
                     <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
-                        <div v-for="h in enemy.health" :key="h.id" class="text-xs">
+                        <div v-for="h in enemyOf(entry)?.health ?? []" :key="h.id" class="text-xs">
                             <div class="flex justify-between"><span>{{ h.name }}</span><span>{{ h.value }}/{{ h.max
                                     }}</span></div>
                             <div class="w-full h-2 bg-gray-300 rounded overflow-hidden">

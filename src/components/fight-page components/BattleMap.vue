@@ -5,6 +5,7 @@ import { tileCenterPercent, gridTileSizePercent, buildTiles } from '@utils/tileG
 const props = defineProps({
     fight: { type: Object, required: true },
     characters: { type: Array, default: () => [] },
+    enemies: { type: Array, default: () => [] }, // sessionStore.session.enemies, to resolve name/image for fight.enemies entries
     pickedToken: { type: Object, default: null }, // { type: 'character'|'enemy', id }
     canMoveToken: { type: Function, default: () => false }, // (token) => boolean
     selectedTileId: { type: String, default: null }, // externally-selected tile (e.g. admin preview) to highlight, independent of hover
@@ -76,13 +77,16 @@ const characterTokens = computed(() => (props.fight.participants ?? []).map(p =>
     }
 }))
 
-const enemyTokens = computed(() => (props.fight.enemies ?? []).map(e => ({
-    type: 'enemy',
-    id: e.id,
-    name: e.name,
-    image: e.image,
-    position: e.position
-})))
+const enemyTokens = computed(() => (props.fight.enemies ?? []).map(e => {
+    const enemy = props.enemies.find(en => en.id === e.enemy)
+    return {
+        type: 'enemy',
+        id: e.enemy,
+        name: enemy?.name ?? '?',
+        image: enemy?.image ?? null,
+        position: e.position
+    }
+}))
 
 const allTokens = computed(() => [...characterTokens.value, ...enemyTokens.value])
 

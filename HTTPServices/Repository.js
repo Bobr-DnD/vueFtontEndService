@@ -13,6 +13,15 @@ function currentSessionIdFromPath() {
     return new URLSearchParams(window.location.search).get('sessionId')
 }
 
+function currentRoleFromPath() {
+    if (window.location.pathname.startsWith('/admin/')) return 'admin'
+    if (window.location.pathname.startsWith('/session/')) return 'user'
+
+    // Routes outside /admin or /session that still carry a sessionId (e.g.
+    // /theme-test) are only ever linked to from admin-only pages.
+    return 'admin'
+}
+
 const instance = axios.create({
     baseURL: apiUrl,
     withCredentials: false,
@@ -24,7 +33,7 @@ const instance = axios.create({
 
 instance.interceptors.request.use((config) => {
     const sessionId = currentSessionIdFromPath()
-    const token = sessionId ? useAuthStore().getToken(sessionId) : null
+    const token = sessionId ? useAuthStore().getTokenForRole(sessionId, currentRoleFromPath()) : null
 
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
@@ -38,7 +47,7 @@ instance.interceptors.response.use(
     (error) => {
         if (error.response?.status === 401) {
             const sessionId = currentSessionIdFromPath()
-            if (sessionId) useAuthStore().clearToken(sessionId)
+            if (sessionId) useAuthStore().clearToken(sessionId, currentRoleFromPath())
         }
         return Promise.reject(error)
     }

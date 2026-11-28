@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useFightStore } from '@/stores/fightStore';
 import { notify } from '@utils/notification';
-import { toNewFight, toNewFightEnemy, toObject } from '@utils/objects.dto';
+import { toNewFight, toNewFightEnemy } from '@utils/objects.dto';
 import { getCenterTileId } from '@utils/tileGraph';
 import useEntityEditor from '@utils/useEntityEditor';
 
@@ -17,11 +17,9 @@ import AprroveButtonWithText from '@/components/reusable/Buttons/AprroveButtonWi
 import RejectButtonWithText from '@/components/reusable/Buttons/RejectButtonWithText.vue';
 import UnsavedLabel from '@/components/reusable/UnsavedLabel.vue';
 import InputTextReactive from '@/components/reusable/Inputs/InputTextReactive.vue';
-import TextAreaReactive from '@/components/reusable/Inputs/TextAreaReactive.vue';
 import ImageEditor from '@/components/reusable/ImageEditor.vue';
 import DeleteButton from '@/components/reusable/Buttons/DeleteButton.vue';
 import PlusButton from '@/components/reusable/Buttons/PlusButton.vue';
-import HealthFieldsEditor from '@/components/admin-page components/HealthFieldsEditor.vue';
 import FightTile from '@/components/admin-page components/Cards/FightTile.vue';
 import BattleMap from '@/components/fight-page components/BattleMap.vue';
 import SearchInputBlack from '@/components/reusable/SearchInputs/SearchInputBlack.vue';
@@ -36,10 +34,7 @@ const fightStore = useFightStore();
 const activeTab = ref('base');
 const fights = ref([]);
 const isLoading = ref(true);
-const editingEnemyId = ref(null);
-const newCharacteristic = ref({ name: '', value: '' });
-const perkSearch = ref('');
-const entitySearch = ref('');
+const enemySearch = ref('');
 
 const tabs = [
     { id: 'base', label: 'Список боїв' },
@@ -63,7 +58,6 @@ const {
     getSourceList: () => fights.value,
     buildNew: buildNewFight,
     afterSelect: (id) => {
-        editingEnemyId.value = null;
         if (id !== 'new') activeTab.value = 'edit';
     }
 });
@@ -130,90 +124,38 @@ function openLiveView() {
     router.push(`/admin/${sessionId}/fight/${selectedFight.value.id}/live`);
 }
 
-// Enemies
+// Enemies - a fight now just references shared Enemy documents (managed on
+// their own editor page) plus where each stands on this board; this is a
+// picker, not an editor.
 
-function addEnemy() {
+function enemyName(enemyId) {
+    return sessionStore.session.enemies.find(e => e.id === enemyId)?.name ?? '?';
+}
+
+const inFightEnemyIds = computed(() => new Set(selectedFight.value.enemies.map(e => e.enemy)));
+
+const filteredAvailableEnemies = computed(() => {
+    const query = enemySearch.value.trim().toLowerCase();
+    return (sessionStore.session.enemies ?? [])
+        .filter(e => !inFightEnemyIds.value.has(e.id))
+        .filter(e => !query || e.name?.toLowerCase().includes(query));
+});
+
+function addEnemyToFight(enemyId) {
     // Without an initial tileId the token has nowhere to render (BattleMap
     // hides any token with no position) - defaulting to the overlay's center
     // tile, same as a character gets on first joining the fight, means a
     // freshly-added enemy is immediately visible and can just be dragged
     // from there instead of being invisible until someone first "moves" it.
-    const enemy = toNewFightEnemy({ position: { tileId: getCenterTileId(selectedFight.value.overlay) } });
-    selectedFight.value.enemies.push(enemy);
-    editingEnemyId.value = enemy.id;
+    const entry = toNewFightEnemy({ enemy: enemyId, position: { tileId: getCenterTileId(selectedFight.value.overlay) } });
+    selectedFight.value.enemies.push(entry);
     markDirty('enemies');
 }
 
-function removeEnemy(id) {
-    const confirmRemove = confirm('Видалити ворога?');
+function removeEnemyFromFight(enemyId) {
+    const confirmRemove = confirm('Прибрати ворога з бою?');
     if (!confirmRemove) return;
-    selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.id !== id);
-    if (editingEnemyId.value === id) editingEnemyId.value = null;
-    markDirty('enemies');
-}
-
-function toggleEnemyEditor(id) {
-    editingEnemyId.value = editingEnemyId.value === id ? null : id;
-}
-
-const editingEnemy = computed(() => selectedFight.value.enemies.find(e => e.id === editingEnemyId.value) ?? null);
-
-const filteredPerks = computed(() => {
-    const query = perkSearch.value.trim().toLowerCase();
-    const perks = sessionStore.session.perks ?? [];
-    if (!query) return perks;
-    return perks.filter(p => p.name?.toLowerCase().includes(query));
-});
-
-const filteredEntities = computed(() => {
-    const query = entitySearch.value.trim().toLowerCase();
-    const entities = sessionStore.session.entities ?? [];
-    if (!query) return entities;
-    return entities.filter(e => e.name?.toLowerCase().includes(query));
-});
-
-function addEnemyHealth(health) {
-    if (!editingEnemy.value) return;
-    const index = editingEnemy.value.health.findIndex(h => h.id === health.id);
-    if (index !== -1) editingEnemy.value.health.splice(index, 1, health);
-    else editingEnemy.value.health.push(health);
-    markDirty('enemies');
-}
-
-function removeEnemyHealth(health) {
-    if (!editingEnemy.value) return;
-    editingEnemy.value.health = editingEnemy.value.health.filter(h => h.id !== health.id);
-    markDirty('enemies');
-}
-
-function toggleEnemyPerk(id) {
-    if (!editingEnemy.value) return;
-    const list = editingEnemy.value.perks;
-    const index = list.indexOf(id);
-    if (index !== -1) list.splice(index, 1);
-    else list.push(id);
-    markDirty('enemies');
-}
-
-function toggleEnemyEntity(id) {
-    if (!editingEnemy.value) return;
-    const list = editingEnemy.value.entities;
-    const index = list.indexOf(id);
-    if (index !== -1) list.splice(index, 1);
-    else list.push(id);
-    markDirty('enemies');
-}
-
-function addEnemyStat() {
-    if (!editingEnemy.value || !newCharacteristic.value.name) return;
-    Object.assign(editingEnemy.value.stats, toObject(toRaw(newCharacteristic.value)));
-    newCharacteristic.value = { name: '', value: '' };
-    markDirty('enemies');
-}
-
-function removeEnemyStat(key) {
-    if (!editingEnemy.value) return;
-    delete editingEnemy.value.stats[key];
+    selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.enemy !== enemyId);
     markDirty('enemies');
 }
 </script>
@@ -329,90 +271,40 @@ function removeEnemyStat(key) {
                      to the same aspect ratio keeps the preview honest. -->
                     <div class="max-w-3xl mx-auto aspect-video">
                         <BattleMap :fight="selectedFight" :characters="sessionStore.session.characters"
-                            :canMoveToken="() => false" />
+                            :enemies="sessionStore.session.enemies" :canMoveToken="() => false" />
                     </div>
                 </div>
             </section>
 
             <section class="m-4 space-y-2">
-                <Header1 label="Вороги" />
-
-                <div class="grid grid-cols-1 gap-2">
-                    <div v-for="enemy in selectedFight.enemies" :key="enemy.id"
-                        class="rounded-xl border-2 border-brand-subtle p-3 space-y-2">
-
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-lg font-semibold md:hover:cursor-pointer" @click="toggleEnemyEditor(enemy.id)">
-                                {{ enemy.name || 'Без імені' }}
-                            </span>
-                            <div class="flex items-center gap-2">
-                                <label class="text-sm flex items-center gap-1">
-                                    <input type="checkbox" v-model="enemy.visibleToPlayers" @change="markDirty('enemies')" />
-                                    Видимий гравцям
-                                </label>
-                                <DeleteButton class="bg-brand-accent" @click="removeEnemy(enemy.id)" />
-                            </div>
-                        </div>
-
-                        <template v-if="editingEnemyId === enemy.id">
-                            <InputTextReactive fieldName="EnemyName" placeholder="Ім'я ворога" type="text"
-                                v-model:inputValue="enemy.name" @update:inputValue="markDirty('enemies')" />
-
-                            <ImageEditor label="Зображення ворога" v-model:image="enemy.image" @update:image="markDirty('enemies')" />
-
-                            <TextAreaReactive label="Нотатки адміна (не бачать гравці)" v-model:value="enemy.notes"
-                                @update:value="markDirty('enemies')" />
-
-                            <div class="rounded-xl border-2 border-brand-subtle p-3 space-y-2">
-                                <Header2 label="Характеристики" />
-                                <div v-for="value, key in enemy.stats" :key="key"
-                                    class="flex gap-3 items-center p-2 w-fit rounded-lg bg-brand-base text-brand-text">
-                                    <div>{{ key }}: {{ value }}</div>
-                                    <DeleteButton class="bg-brand-accent" @click="removeEnemyStat(key)" />
-                                </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <InputTextReactive fieldName="EnemyStatName" placeholder="Назва" type="text"
-                                        v-model:inputValue="newCharacteristic.name" />
-                                    <InputTextReactive fieldName="EnemyStatValue" placeholder="Значення" type="text"
-                                        v-model:inputValue="newCharacteristic.value" />
-                                </div>
-                                <AprroveButtonWithText text="Додати характеристику" @click="addEnemyStat" />
-                            </div>
-
-                            <div class="rounded-xl border-2 border-brand-subtle p-3 space-y-2">
-                                <Header2 label="Здоров'я" />
-                                <HealthFieldsEditor v-for="h in enemy.health" :key="h.id" :label="h.name"
-                                    :health_field="h" :callback="addEnemyHealth" :callback_remove="removeEnemyHealth" />
-                                <HealthFieldsEditor label="Нове поле здоров'я" :health_field="null" :callback="addEnemyHealth" />
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-2">
-                                <div class="rounded-xl border-2 border-brand-subtle p-3 space-y-1">
-                                    <Header2 label="Перки" />
-                                    <SearchInputBlack v-model:searchQuery="perkSearch" />
-                                    <label v-for="perk in filteredPerks" :key="perk.id"
-                                        class="flex items-center gap-2 text-sm">
-                                        <input type="checkbox" :checked="enemy.perks.includes(perk.id)" @change="toggleEnemyPerk(perk.id)" />
-                                        {{ perk.name }}
-                                    </label>
-                                    <div v-if="!filteredPerks.length" class="text-xs text-brand-faint">Нічого не знайдено</div>
-                                </div>
-                                <div class="rounded-xl border-2 border-brand-subtle p-3 space-y-1">
-                                    <Header2 label="Предмети (зброя тощо)" />
-                                    <SearchInputBlack v-model:searchQuery="entitySearch" />
-                                    <label v-for="entity in filteredEntities" :key="entity.id"
-                                        class="flex items-center gap-2 text-sm">
-                                        <input type="checkbox" :checked="enemy.entities.includes(entity.id)" @change="toggleEnemyEntity(entity.id)" />
-                                        {{ entity.name }}
-                                    </label>
-                                    <div v-if="!filteredEntities.length" class="text-xs text-brand-faint">Нічого не знайдено</div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
+                <div class="flex items-center justify-between gap-2">
+                    <Header1 label="Вороги" />
+                    <AprroveButtonWithText text="Керувати ворогами" @click="router.push(`/admin/${sessionId}/enemies`)" />
                 </div>
 
-                <AprroveButtonWithText text="Додати ворога" @click="addEnemy" class="w-full" />
+                <div class="grid grid-cols-1 gap-2">
+                    <div v-for="entry in selectedFight.enemies" :key="entry.enemy"
+                        class="flex items-center justify-between gap-2 rounded-xl border-2 border-brand-subtle p-3">
+                        <span class="text-lg font-semibold">{{ enemyName(entry.enemy) }}</span>
+                        <DeleteButton class="bg-brand-accent" @click="removeEnemyFromFight(entry.enemy)" />
+                    </div>
+                    <Header1 v-if="!selectedFight.enemies.length" class="text-brand-faint text-center"
+                        label="Ще немає ворогів у бою" />
+                </div>
+
+                <Header2 label="Додати ворога до бою" />
+                <SearchInputBlack v-model:searchQuery="enemySearch" />
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div v-for="enemy in filteredAvailableEnemies" :key="enemy.id" @click="addEnemyToFight(enemy.id)"
+                        class="flex items-center gap-2 rounded-xl border-2 border-brand-subtle p-2 md:hover:cursor-pointer md:hover:border-brand-accent-hover">
+                        <img v-if="enemy.image" :src="enemy.image" :alt="enemy.name"
+                            class="w-8 h-8 rounded-full object-cover" />
+                        <span>{{ enemy.name }}</span>
+                    </div>
+                    <Header1 v-if="!filteredAvailableEnemies.length" class="col-span-2 text-brand-faint text-center"
+                        label="Немає ворогів для додавання" />
+                </div>
             </section>
 
         </section>

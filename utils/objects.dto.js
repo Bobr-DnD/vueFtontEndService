@@ -38,6 +38,22 @@ export function toNewCharacterObject(character) {
   }
 }
 
+export function toNewEnemy(enemy = {}) {
+  return {
+    id: enemy.id ?? 'new',
+    name: enemy.name ?? '',
+    image: enemy.image ?? '',
+    notes: enemy.notes ?? '',
+    characteristics: enemy.characteristics ?? [],
+    health: enemy.health ?? [],
+    healthVisible: enemy.healthVisible ?? true,
+    effects: enemy.effects ?? [],
+    session: enemy.session,
+    perks: enemy.perks ?? [],
+    entities: enemy.entities ?? []
+  }
+}
+
 export function toHealthObjectField(health) {
   return {
     name: health.name ?? "Здоров'я",
@@ -154,18 +170,15 @@ export function toNewFight(fight = {}) {
   }
 }
 
-export function toNewFightEnemy(enemy = {}) {
+// A fight's enemies entry is now just a reference to a shared Enemy document
+// plus where it stands on this particular board - the enemy's own data
+// (name/image/health/etc.) lives on that document, resolved client-side from
+// session.enemies by id, exactly like a fight participant resolves its
+// character.
+export function toNewFightEnemy(entry = {}) {
   return {
-    id: enemy.id ?? crypto.randomUUID(),
-    name: enemy.name ?? '',
-    image: enemy.image ?? null,
-    notes: enemy.notes ?? '',
-    stats: enemy.stats ?? {},
-    perks: enemy.perks ?? [],
-    entities: enemy.entities ?? [],
-    health: enemy.health ?? [],
-    position: { tileId: enemy.position?.tileId ?? null },
-    visibleToPlayers: enemy.visibleToPlayers ?? true
+    enemy: entry.enemy ?? null,
+    position: { tileId: entry.position?.tileId ?? null }
   }
 }
 

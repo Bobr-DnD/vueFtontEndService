@@ -8,6 +8,7 @@ import SessionView from "@/views/SingleSessionView.vue";
 import NotFoundView from '@/views/NotFoundView.vue'
 import CharacterPageView from "@/views/CharacterPageView.vue";
 import CharacterPageEditor from "@/views/CharacterPageEditor.vue";
+import EnemyPageEditor from "@/views/EnemyPageEditor.vue";
 import EntitiesPageEditor from "@/views/EntitiesPageEditor.vue";
 import SessionPageEditor from "@/views/SessionPageEditor.vue";
 import EffectsPageEditor from "@/views/EffectsPageEditor.vue";
@@ -48,6 +49,11 @@ const router = createRouter({
                     path: 'characters',
                     name: 'characters_editor',
                     component: CharacterPageEditor
+                },
+                {
+                    path: 'enemies',
+                    name: 'enemies_editor',
+                    component: EnemyPageEditor
                 },
                 {
                     path: 'entities',

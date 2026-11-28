@@ -12,14 +12,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update-enemy-health', 'update-character-health'])
 
-function perkName(id) {
-    return props.perks.find(p => p.id === id)?.name ?? '?'
-}
-
-function entityName(id) {
-    return props.entities.find(e => e.id === id)?.name ?? '?'
-}
-
 // Full objects (not just the name) for the loadout detail panel, which also
 // shows each item/perk's description.
 function entityOf(id) {
@@ -30,24 +22,16 @@ function perkOf(id) {
     return props.perks.find(p => p.id === id) ?? null
 }
 
-// Admin editing an enemy's health - a plain number input has no built-in
-// bound, so without clamping here an admin could type e.g. 999 into a 25-max
-// health bar and the bar/value would just go nonsensically over max.
-function onHealthInput(health, value) {
-    const num = Number(value)
-    if (Number.isNaN(num)) return
-    const clamped = Math.max(health.min ?? 0, Math.min(health.max, num))
-    emit('update-enemy-health', { healthId: health.id, value: clamped })
-}
-
-// Player editing their own health - one shared editor for every field instead
-// of a separate picker per field: selecting a bar is just "which field is
-// this edit for", nothing is editable until something's selected, and the
-// actual value only commits once Approve is pressed.
+// One shared health editor for every field, admin-enemy and player-character
+// alike (only one of the two is ever rendered by a given instance, so the
+// same selection state safely serves both): selecting a bar is just "which
+// field is this edit for", nothing is editable until something's selected,
+// and the actual value only commits once Approve is pressed.
 const selectedHealthId = ref(null)
 const draftHealthValue = ref(0)
 
-const selectedHealth = computed(() => props.character?.health?.find(h => h.id === selectedHealthId.value) ?? null)
+const healthSubject = computed(() => props.isAdmin ? props.selectedEnemy : props.character)
+const selectedHealth = computed(() => healthSubject.value?.health?.find(h => h.id === selectedHealthId.value) ?? null)
 
 function selectHealth(health) {
     if (selectedHealthId.value === health.id) {
@@ -63,7 +47,7 @@ function approveHealth() {
     const num = Number(draftHealthValue.value)
     if (Number.isNaN(num)) return
     const clamped = Math.max(selectedHealth.value.min ?? 0, Math.min(selectedHealth.value.max, num))
-    emit('update-character-health', { healthId: selectedHealth.value.id, value: clamped })
+    emit(props.isAdmin ? 'update-enemy-health' : 'update-character-health', { healthId: selectedHealth.value.id, value: clamped })
     selectedHealthId.value = null
 }
 
@@ -84,44 +68,75 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
 
         <template v-if="isAdmin">
             <template v-if="selectedEnemy">
-                <div class="flex items-center gap-3 mb-2">
-                    <img v-if="selectedEnemy.image" :src="selectedEnemy.image" :alt="selectedEnemy.name"
-                        class="w-10 h-10 rounded-full object-cover" />
-                    <span class="text-lg font-semibold">{{ selectedEnemy.name }}</span>
-                </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                    <div class="space-y-2">
-                        <div v-for="h in selectedEnemy.health" :key="h.id" class="space-y-1">
-                            <ProgressiveBar :value="h.value" :valueMax="h.max" :text="h.name" :colors="h.colors" />
-                            <input type="number" :value="h.value" :min="h.min ?? 0" :max="h.max"
-                                @change="onHealthInput(h, $event.target.value)"
-                                class="w-full p-1 rounded bg-brand-surface text-brand-text border border-brand-subtle text-sm" />
+                <div class="grid grid-cols-2 gap-4 h-full">
+
+                    <div class="h-full flex flex-col gap-2">
+                        <div class="flex gap-10 shrink-0">
+                            <div class="flex items-center gap-3">
+                                <img v-if="selectedEnemy.image" :src="selectedEnemy.image" :alt="selectedEnemy.name"
+                                    class="w-10 h-10 rounded-full object-cover" />
+                                <span class="text-lg font-semibold">{{ selectedEnemy.name }}</span>
+                            </div>
+
+                            <div class="space-y-1">
+                                <div class="text-sm font-semibold text-brand-faint">Характеристики</div>
+                                <div class="flex gap-2">
+                                    <div v-for="c in selectedEnemy.characteristics" :key="c.id" class="text-sm">{{
+                                        c.name }}: {{ c.value }}</div>
+                                </div>
+                            </div>
                         </div>
-                        <div v-if="!selectedEnemy.health?.length" class="text-sm text-brand-faint">Немає полів здоров'я
+
+                        <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
+                            <div v-for="h in selectedEnemy.health" :key="h.id" @click="selectHealth(h)"
+                                :class="selectedHealthId === h.id ? 'ring-2 ring-brand-accent-hover' : ''"
+                                class="shrink-0 p-1 rounded-lg md:hover:cursor-pointer">
+                                <ProgressiveBar :value="h.value" :valueMax="h.max" :text="h.name" :colors="h.colors" />
+                            </div>
+                            <div v-if="!selectedEnemy.health?.length" class="text-sm text-brand-faint self-center">
+                                Немає полів здоров'я</div>
+                        </div>
+
+                        <div v-if="selectedHealth" class="shrink-0 space-y-1">
+                            <div class="text-xs text-brand-faint">Введіть нове значення для «{{ selectedHealth.name
+                                }}»:</div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" v-model.number="draftHealthValue" :min="selectedHealth.min ?? 0"
+                                    :max="selectedHealth.max" @keyup.enter="approveHealth"
+                                    class="no-arrows w-24 p-1.5 rounded-lg bg-brand-surface text-brand-text border border-brand-subtle text-sm focus:outline-none focus:border-brand-accent-hover" />
+                                <button @click="approveHealth"
+                                    class="shrink-0 px-3 py-1.5 rounded-lg bg-brand-accent text-brand-text text-sm md:hover:cursor-pointer md:hover:bg-brand-accent-hover">Підтвердити</button>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="space-y-1">
-                        <div class="text-sm font-semibold text-brand-faint">Характеристики</div>
-                        <div v-for="(v, k) in selectedEnemy.stats" :key="k" class="text-sm">{{ k }}: {{ v }}</div>
-                        <div v-if="!selectedEnemy.stats || !Object.keys(selectedEnemy.stats).length"
-                            class="text-sm text-brand-faint">—</div>
+                    <div class="h-full overflow-y-auto styled-scroll border-l-2 border-brand-surface pl-4 space-y-1">
 
-                        <div class="text-sm font-semibold text-brand-faint mt-2">Перки / предмети</div>
-                        <div class="text-sm" v-if="selectedEnemy.perks?.length || selectedEnemy.entities?.length">
-                            <span v-for="id in selectedEnemy.perks" :key="id"
-                                class="inline-block px-1.5 py-0.5 mr-1 mb-1 bg-brand-surface rounded">{{ perkName(id)
-                                }}</span>
-                            <span v-for="id in selectedEnemy.entities" :key="id"
-                                class="inline-block px-1.5 py-0.5 mr-1 mb-1 bg-brand-surface rounded">{{ entityName(id)
-                                }}</span>
+                        <div class="text-xs text-brand-faint mt-2">Предмети:</div>
+                        <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
+                            <div v-for="e in selectedEnemy.entities" :key="e.id"
+                                class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
+                                <div class="font-semibold truncate">{{ e.name }}</div>
+                                <div v-if="e.description" class="text-brand-faint line-clamp-2">{{ e.description }}
+                                </div>
+                            </div>
+                            <div v-if="!selectedEnemy.entities?.length" class="text-xs text-brand-faint shrink-0">—
+                            </div>
                         </div>
-                        <div v-else class="text-sm text-brand-faint">—</div>
-                    </div>
 
-                    <div>
-                        <div class="text-sm font-semibold text-brand-faint mb-1">Нотатки</div>
+                        <div class="text-xs text-brand-faint mt-1">Перки:</div>
+                        <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
+                            <div v-for="p in selectedEnemy.perks" :key="p.id"
+                                class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
+                                <div class="font-semibold truncate">{{ p.name }}</div>
+                                <div v-if="p.description" class="text-brand-faint line-clamp-2">{{ p.description }}
+                                </div>
+                            </div>
+                            <div v-if="!selectedEnemy.perks?.length" class="text-xs text-brand-faint shrink-0">—</div>
+                        </div>
+
+                        <div class="text-sm font-semibold text-brand-faint mt-2">Нотатки</div>
                         <div class="text-sm whitespace-pre-wrap">{{ selectedEnemy.notes || '—' }}</div>
                     </div>
                 </div>
@@ -159,7 +174,7 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
                      perks), and without this it would stretch the whole row
                      taller than the panel, pushing/clipping the profiles list
                      out of view entirely instead of just clipping itself. -->
-                    <div class="flex-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
+                    <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
 
                         <div v-for="h in character.health" :key="h.id" @click="selectHealth(h)"
                             :class="selectedHealthId === h.id ? 'ring-2 ring-brand-accent-hover' : ''"
