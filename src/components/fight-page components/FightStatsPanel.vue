@@ -1,8 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
 import ProgressiveBar from '@/components/reusable/ProgressiveBar.vue'
-import HorizontalNumberPicker from '../reusable/HorizontalNumberPicker.vue';
-import { CursorArrowRippleIcon } from '@heroicons/vue/24/solid';
 
 const props = defineProps({
     isAdmin: { type: Boolean, default: false },
@@ -42,39 +40,31 @@ function onHealthInput(health, value) {
     emit('update-enemy-health', { healthId: health.id, value: clamped })
 }
 
-// Player editing their own health - same click-to-reveal delta picker used
-// on the regular character page (CharacterPageView.vue), so the interaction
-// is consistent wherever a player adjusts their own HP. The picker's own
-// min/max (-h.value .. h.max-h.value) already keep the result in bounds.
-//
-// This is teleported to <body> and positioned as a `fixed` popover (same
-// pattern as VerticalNumberPicker.vue's hint bubble) rather than rendered
-// inline - the panel has a fixed height and must never scroll or grow, so
-// the popover can't be a layout child of it at all, or opening it would
-// either get clipped or force a scrollbar.
-const openHealthId = ref(null)
-const popoverStyle = ref({})
+// Player editing their own health - one shared editor for every field instead
+// of a separate picker per field: selecting a bar is just "which field is
+// this edit for", nothing is editable until something's selected, and the
+// actual value only commits once Approve is pressed.
+const selectedHealthId = ref(null)
+const draftHealthValue = ref(0)
 
-function togglePicker(healthId, event) {
-    if (openHealthId.value === healthId) {
-        openHealthId.value = null
+const selectedHealth = computed(() => props.character?.health?.find(h => h.id === selectedHealthId.value) ?? null)
+
+function selectHealth(health) {
+    if (selectedHealthId.value === health.id) {
+        selectedHealthId.value = null
         return
     }
-
-    const rect = event.currentTarget.getBoundingClientRect()
-    popoverStyle.value = { top: `${rect.bottom + 4}px`, left: `${rect.left}px` }
-    openHealthId.value = healthId
+    selectedHealthId.value = health.id
+    draftHealthValue.value = health.value
 }
 
-function closePicker() {
-    openHealthId.value = null
-}
-
-const pickerHealth = computed(() => props.character?.health?.find(h => h.id === openHealthId.value) ?? null)
-
-function onCharacterHealthDelta(delta, health) {
-    emit('update-character-health', { healthId: health.id, value: health.value + delta })
-    closePicker()
+function approveHealth() {
+    if (!selectedHealth.value) return
+    const num = Number(draftHealthValue.value)
+    if (Number.isNaN(num)) return
+    const clamped = Math.max(selectedHealth.value.min ?? 0, Math.min(selectedHealth.value.max, num))
+    emit('update-character-health', { healthId: selectedHealth.value.id, value: clamped })
+    selectedHealthId.value = null
 }
 
 // Loadouts are clickable - selecting one resolves and shows its items/perks
@@ -171,11 +161,10 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
                      out of view entirely instead of just clipping itself. -->
                     <div class="flex-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
 
-                        <div v-for="h in character.health" :key="h.id" class="shrink-0">
-                            <div class="p-1 grow cursor-pointer relative" @click="togglePicker(h.id, $event)">
-                                <CursorArrowRippleIcon class="w-5 h-5 absolute top-2 right-2 text-brand-accent" />
-                                <ProgressiveBar :value="h.value" :valueMax="h.max" :text="h.name" :colors="h.colors" />
-                            </div>
+                        <div v-for="h in character.health" :key="h.id" @click="selectHealth(h)"
+                            :class="selectedHealthId === h.id ? 'ring-2 ring-brand-accent-hover' : ''"
+                            class="shrink-0 p-1 rounded-lg md:hover:cursor-pointer">
+                            <ProgressiveBar :value="h.value" :valueMax="h.max" :text="h.name" :colors="h.colors" />
                         </div>
 
                         <div class="shrink-0 space-y-1">
@@ -187,6 +176,18 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
                             </div>
                         </div>
 
+                    </div>
+
+                    <div v-if="selectedHealth" class="shrink-0 space-y-1">
+                        <div class="text-xs text-brand-faint">Введіть нове значення для «{{ selectedHealth.name }}»:
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="number" v-model.number="draftHealthValue" :min="selectedHealth.min ?? 0"
+                                :max="selectedHealth.max" @keyup.enter="approveHealth"
+                                class="no-arrows w-24 p-1.5 rounded-lg bg-brand-surface text-brand-text border border-brand-subtle text-sm focus:outline-none focus:border-brand-accent-hover" />
+                            <button @click="approveHealth"
+                                class="shrink-0 px-3 py-1.5 rounded-lg bg-brand-accent text-brand-text text-sm md:hover:cursor-pointer md:hover:bg-brand-accent-hover">Підтвердити</button>
+                        </div>
                     </div>
                 </div>
 
