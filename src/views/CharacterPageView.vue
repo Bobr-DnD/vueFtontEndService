@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref, onBeforeUnmount, watch, toRaw, computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon } from '@heroicons/vue/24/solid'
+import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon, UserGroupIcon } from '@heroicons/vue/24/solid'
 
 import { checkObjectFieldExisting } from '/utils/entityHelper'
 import { toNewCharacterObject } from '/utils/objects.dto';
@@ -66,6 +66,10 @@ const custom_hidden = computed({
 const custom_modal_hidden = computed({
     get: () => gameStore.custom_modal_hidden[characterId.value],
     set: (val) => { gameStore.custom_modal_hidden[characterId.value] = val }
+})
+const shared_hidden = computed({
+    get: () => gameStore.shared_hidden[characterId.value],
+    set: (val) => { gameStore.shared_hidden[characterId.value] = val }
 })
 const loadouts_hidden = computed({
     get: () => gameStore.loadouts_hidden[characterId.value],
@@ -184,6 +188,20 @@ function updateCustomFields(fields) {
     queueUpdate(['customFields'], 'Оновлено додаткові поля')
 }
 
+// Shared fields live on the Session, not the Character - only admin can
+// create one (via the session editor), but every player can edit an
+// existing one's value, visible to everyone immediately, so this commits
+// straight away instead of going through the character-only
+// queueUpdate/character:updateData path above.
+function updateSharedFields(fields) {
+    sessionStore.session.sharedFields = fields
+    socket.emit('session:updateSharedFields', {
+        sessionId: sessionId.value,
+        ops: [{ op: 'replace', path: '/sharedFields', value: fields }],
+        message: 'Оновлено спільні ресурси'
+    })
+}
+
 function addPerk(message) {
 
     if (state.character.perkPoints > 0) state.character.perkPoints--;
@@ -291,6 +309,21 @@ function togglePicker(healthId) {
 
                             <CustomFieldsEditor class="hover:cursor-default" :name="'CustomFields_'"
                                 :callback="addCustomField" />
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="checkObjectFieldExisting(sessionStore.session.sharedFields)"
+                    class="flex flex-col gap-2 lg:col-span-full">
+                    <HideButton class="w-full" textShow="Показати спільні ресурси"
+                        textHide="Приховати спільні ресурси" :hidden="shared_hidden" :mainIcon="UserGroupIcon"
+                        @click="shared_hidden = !shared_hidden" />
+
+                    <div class="grid transition-all duration-300 ease-in-out"
+                        :style="{ gridTemplateRows: shared_hidden ? '0fr' : '1fr' }">
+                        <div class="overflow-hidden flex flex-col lg:grid lg:grid-cols-2  gap-2">
+                            <CustomFieldTile :fields="sessionStore.session.sharedFields" :removable="false"
+                                @update:fields="updateSharedFields" />
                         </div>
                     </div>
                 </div>

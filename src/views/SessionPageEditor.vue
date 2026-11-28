@@ -22,6 +22,8 @@ import ArrayStringFromWColorPicker from '@/components/reusable/Forms/ArrayString
 import ThemeEditor from '@/components/reusable/Forms/ThemeEditor.vue';
 import Header1 from '@/components/reusable/Titles/Header1.vue';
 import InputPassword from '@/components/reusable/Inputs/InputPassword.vue';
+import CustomFieldTile from '@/components/reusable/CustomFieldTile.vue';
+import CustomFieldsEditor from '@/components/reusable/CustomFieldsEditor.vue';
 
 
 const store = useSessionStore()
@@ -53,9 +55,20 @@ const fileInput = ref(null)
 const tabs = [
     { id: 'base', label: 'Характеристики' },
     { id: 'types', label: "Типи об'єктів" },
+    { id: 'shared', label: 'Спільні ресурси' },
     { id: 'branding', label: 'Брендування' },
     { id: 'security', label: 'Налаштування сесії' }
 ]
+
+function updateSharedFields(fields) {
+    store.editedSession.sharedFields = fields
+    store.markDirty('sharedFields')
+}
+
+function addSharedField(object) {
+    store.editedSession.sharedFields.push(object)
+    store.markDirty('sharedFields')
+}
 
 const fileRequest = ref({})
 
@@ -221,6 +234,16 @@ watch([oldAdminPass, newAdminPass, confirmAdminPass], () => {
 
                 <ArrayStringFromWColorPicker v-model:array="store.editedSession.perkTypes"
                     @update:array="store.markDirty('perkTypes')" label="Типи перків" />
+
+            </div>
+
+            <div v-if="activeTab === 'shared'" class="grid grid-cols-1 gap-4">
+
+                <Header1 label="Спільні ресурси сесії (бачать і редагують усі гравці):" />
+
+                <CustomFieldTile :fields="store.editedSession.sharedFields" @update:fields="updateSharedFields" />
+
+                <CustomFieldsEditor name="sharedFields" :callback="addSharedField" />
 
             </div>
 

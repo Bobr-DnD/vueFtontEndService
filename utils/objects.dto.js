@@ -93,6 +93,7 @@ export function toNewSession(session){
     image: session.image ?? '',
     theme: toNewTheme(session.theme),
     customFields: session.customFields ?? [],
+    sharedFields: session.sharedFields ?? [],
     notes: session.notes ?? '',
     entityTypes: session.entityTypes ?? [],
     enemyTypes: session.enemyTypes ?? [],

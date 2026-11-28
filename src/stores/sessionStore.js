@@ -104,6 +104,17 @@ export const useSessionStore = defineStore('session', () => {
 
     function onSessionUpdateDataNotify(newSession) {
         session.value = toNewSession(newSession)
+
+        // editedSession is a frozen draft (only refreshed on load/save/discard)
+        // so the admin's own in-progress edits elsewhere in the editor survive
+        // a live update - but sharedFields is multiplayer-edited data (a
+        // player, or another admin tab, can change it at any moment) and
+        // should track the live value as long as this admin hasn't started
+        // editing it themselves.
+        if (editedSession.value && !dirtyFields.value.has('sharedFields')) {
+            editedSession.value.sharedFields = session.value.sharedFields
+        }
+
         notifySyncSuccess()
     }
 
