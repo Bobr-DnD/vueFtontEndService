@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { tileCenterPercent, gridTileSizePercent, buildTiles } from '@utils/tileGraph'
 
 const props = defineProps({
@@ -14,6 +14,44 @@ const props = defineProps({
 const emit = defineEmits(['pick-token', 'move-to-tile', 'tile-click'])
 
 const hoveredTileId = ref(null)
+
+// The grid/tiles/tokens below are positioned as percentages of this box - but
+// the background image uses object-contain, so it only fills the whole box
+// when the container's aspect ratio happens to match the image's. Any other
+// shape leaves letterbox bars, and the overlay (which has no idea those bars
+// exist) bleeds into them. Measuring the image's actual rendered rect and
+// positioning the overlay to match it - instead of the full container - keeps
+// them aligned regardless of the container's shape.
+const containerRef = ref(null)
+const imgRef = ref(null)
+const mapRect = ref({ left: 0, top: 0, width: 0, height: 0 })
+
+function recomputeMapRect() {
+    const container = containerRef.value
+    const img = imgRef.value
+    if (!container || !img || !img.naturalWidth || !img.naturalHeight) return
+
+    const cw = container.clientWidth
+    const ch = container.clientHeight
+    const imageRatio = img.naturalWidth / img.naturalHeight
+    const containerRatio = cw / ch
+
+    const width = imageRatio > containerRatio ? cw : ch * imageRatio
+    const height = imageRatio > containerRatio ? cw / imageRatio : ch
+
+    mapRect.value = { left: (cw - width) / 2, top: (ch - height) / 2, width, height }
+}
+
+let resizeObserver
+onMounted(() => {
+    resizeObserver = new ResizeObserver(recomputeMapRect)
+    if (containerRef.value) resizeObserver.observe(containerRef.value)
+    // A cached image can already be `complete` before this listener is
+    // attached, in which case `load` never fires and the rect would stay at
+    // its all-zero default forever.
+    if (imgRef.value?.complete) recomputeMapRect()
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
 
 const overlay = computed(() => props.fight.overlay)
 // There's no persisted tile data anymore (no weight/blocked - nothing costs
@@ -176,64 +214,79 @@ const radialSpokes = computed(() => {
 </script>
 
 <template>
-    <div class="relative w-full h-full min-h-[420px] rounded-xl overflow-hidden border-4 border-brand-base bg-brand-surface select-none">
+    <div ref="containerRef"
+        class="relative w-full h-full min-h-[420px] rounded-xl overflow-hidden border-4 border-brand-base bg-brand-surface select-none">
 
-        <img v-if="fight.background?.image" :src="fight.background.image" alt="Карта бою" draggable="false"
-            class="absolute inset-0 w-full h-full object-contain pointer-events-none" />
+        <img v-if="fight.background?.image" ref="imgRef" :src="fight.background.image" alt="Карта бою"
+            draggable="false" class="absolute inset-0 w-full h-full object-contain pointer-events-none"
+            @load="recomputeMapRect" />
 
         <div v-else class="absolute inset-0 flex items-center justify-center text-brand-faint font-gothic">
             Фон карти не завантажено
         </div>
 
-        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100"
-            preserveAspectRatio="none">
+        <!-- Positioned to exactly match the image's rendered (object-contain)
+             rect, not the whole container - everything inside is placed by
+             percentage, so it only lines up with the map art if this box is
+             the art's actual bounds, letterbox bars excluded. -->
+        <div class="absolute" :style="{
+            left: `${mapRect.left}px`, top: `${mapRect.top}px`,
+            width: `${mapRect.width}px`, height: `${mapRect.height}px`
+        }">
+
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100"
+                preserveAspectRatio="none">
+                <template v-if="isGrid">
+                    <line v-for="(l, i) in gridLines" :key="`gl${i}`" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
+                        stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
+                </template>
+                <template v-else>
+                    <circle v-for="(c, i) in radialCircles" :key="`rc${i}`" :cx="c.cx" :cy="c.cy" :r="c.r" fill="none"
+                        stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
+                    <line v-for="(l, i) in radialSpokes" :key="`rs${i}`" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
+                        stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
+                </template>
+            </svg>
+
             <template v-if="isGrid">
-                <line v-for="(l, i) in gridLines" :key="`gl${i}`" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
-                    stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
+                <div v-for="tile in tiles" :key="tile.id" :class="tileClass(tile)" :style="{
+                    left: `${tilePosition(tile.id).x - gridSize.w / 2}%`,
+                    top: `${tilePosition(tile.id).y - gridSize.h / 2}%`,
+                    width: `${gridSize.w}%`,
+                    height: `${gridSize.h}%`
+                }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id" @mouseleave="hoveredTileId = null">
+                    <span class="battle-tile__dot" />
+                </div>
             </template>
+
             <template v-else>
-                <circle v-for="(c, i) in radialCircles" :key="`rc${i}`" :cx="c.cx" :cy="c.cy" :r="c.r" fill="none"
-                    stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
-                <line v-for="(l, i) in radialSpokes" :key="`rs${i}`" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
-                    stroke="rgba(242,233,228,0.4)" stroke-width="0.15" vector-effect="non-scaling-stroke" />
+                <div v-for="tile in tiles" :key="tile.id" :class="[...tileClass(tile), 'battle-tile--radial']"
+                    :style="{
+                        left: `${tilePosition(tile.id).x}%`,
+                        top: `${tilePosition(tile.id).y}%`
+                    }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id"
+                    @mouseleave="hoveredTileId = null">
+                    <span class="battle-tile__dot" />
+                </div>
             </template>
-        </svg>
 
-        <template v-if="isGrid">
-            <div v-for="tile in tiles" :key="tile.id" :class="tileClass(tile)" :style="{
-                left: `${tilePosition(tile.id).x - gridSize.w / 2}%`,
-                top: `${tilePosition(tile.id).y - gridSize.h / 2}%`,
-                width: `${gridSize.w}%`,
-                height: `${gridSize.h}%`
-            }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id" @mouseleave="hoveredTileId = null">
-                <span class="battle-tile__dot" />
-            </div>
-        </template>
+            <div v-for="token in allTokens" :key="`${token.type}-${token.id}`" class="battle-token-wrapper"
+                :class="canMoveToken(token) && 'battle-token-wrapper--movable'" :style="tokenStyle(token)"
+                @click.stop="onTokenClick(token)" :title="token.name">
 
-        <template v-else>
-            <div v-for="tile in tiles" :key="tile.id" :class="[...tileClass(tile), 'battle-tile--radial']" :style="{
-                left: `${tilePosition(tile.id).x}%`,
-                top: `${tilePosition(tile.id).y}%`
-            }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id" @mouseleave="hoveredTileId = null">
-                <span class="battle-tile__dot" />
-            </div>
-        </template>
+                <div class="battle-token" :class="[
+                    token.type === 'enemy' ? 'battle-token--enemy' : 'battle-token--character',
+                    pickedToken?.type === token.type && pickedToken?.id === token.id && 'battle-token--picked',
+                    isMine(token) && 'battle-token--mine'
+                ]">
+                    <img v-if="token.image" :src="token.image" :alt="token.name" draggable="false"
+                        class="w-full h-full object-cover rounded-full pointer-events-none" />
+                    <span v-else class="battle-token__initial">{{ token.name?.[0] ?? '?' }}</span>
+                </div>
 
-        <div v-for="token in allTokens" :key="`${token.type}-${token.id}`" class="battle-token-wrapper"
-            :class="canMoveToken(token) && 'battle-token-wrapper--movable'" :style="tokenStyle(token)"
-            @click.stop="onTokenClick(token)" :title="token.name">
-
-            <div class="battle-token" :class="[
-                token.type === 'enemy' ? 'battle-token--enemy' : 'battle-token--character',
-                pickedToken?.type === token.type && pickedToken?.id === token.id && 'battle-token--picked',
-                isMine(token) && 'battle-token--mine'
-            ]">
-                <img v-if="token.image" :src="token.image" :alt="token.name" draggable="false"
-                    class="w-full h-full object-cover rounded-full pointer-events-none" />
-                <span v-else class="battle-token__initial">{{ token.name?.[0] ?? '?' }}</span>
+                <span class="battle-token__label">{{ token.name }}</span>
             </div>
 
-            <span class="battle-token__label">{{ token.name }}</span>
         </div>
 
     </div>

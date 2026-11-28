@@ -169,7 +169,7 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
                      perks), and without this it would stretch the whole row
                      taller than the panel, pushing/clipping the profiles list
                      out of view entirely instead of just clipping itself. -->
-                    <div class="flex-1 min-h-0 flex gap-4">
+                    <div class="flex-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
 
                         <div v-for="h in character.health" :key="h.id" class="shrink-0">
                             <div class="p-1 grow cursor-pointer relative" @click="togglePicker(h.id, $event)">

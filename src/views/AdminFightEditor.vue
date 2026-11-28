@@ -321,8 +321,16 @@ function removeEnemyStat(key) {
 
                 <div class="col-span-full space-y-1">
                     <Header2 label="Попередній перегляд карти" />
-                    <BattleMap :fight="selectedFight" :characters="sessionStore.session.characters"
-                        :canMoveToken="() => false" />
+                    <!-- The live fight view gives BattleMap the whole remaining
+                     viewport height (tall, close to square on most screens) -
+                     letting this preview stretch to the full edit-panel width
+                     at a fixed 420px height instead made it render far wider/
+                     shorter than players will ever actually see it. Bounding it
+                     to the same aspect ratio keeps the preview honest. -->
+                    <div class="max-w-3xl mx-auto aspect-video">
+                        <BattleMap :fight="selectedFight" :characters="sessionStore.session.characters"
+                            :canMoveToken="() => false" />
+                    </div>
                 </div>
             </section>
 
