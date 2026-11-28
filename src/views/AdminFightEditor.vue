@@ -203,7 +203,7 @@ function removeEnemyFromFight(enemyId) {
                 <div @click="selectFight('new')"
                     :class="selectedFight.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
                     class="border-8 border-brand-base bg-brand-base rounded-2xl flex justify-center items-center hover:cursor-pointer">
-                    <PlusButton class="w-20 text-brand-text" />
+                    <PlusButton class="w-full h-full" />
                 </div>
 
                 <FightTile v-for="fight in fights" @click="selectFight(fight.id)" :key="fight.id"

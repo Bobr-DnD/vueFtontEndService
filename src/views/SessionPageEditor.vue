@@ -7,7 +7,6 @@ import { notify } from '@utils/notification';
 import { asyncHandler } from '@utils/asyncHandler';
 import RepositoryFactory from '@http/RepositoryFactory';
 
-import Loader from 'vue-spinner/src/SyncLoader.vue'
 import MasterPageNavigation from '@/components/navigations/MasterPageNavigation.vue';
 import ImageEditor from '@/components/reusable/ImageEditor.vue';
 import InputTextReactive from '@/components/reusable/Inputs/InputTextReactive.vue';
@@ -24,6 +23,7 @@ import Header1 from '@/components/reusable/Titles/Header1.vue';
 import InputPassword from '@/components/reusable/Inputs/InputPassword.vue';
 import CustomFieldTile from '@/components/reusable/CustomFieldTile.vue';
 import CustomFieldsEditor from '@/components/reusable/CustomFieldsEditor.vue';
+import DiceLoader from '@/components/reusable/Loaders/DiceLoader.vue';
 
 
 const store = useSessionStore()
@@ -327,8 +327,8 @@ watch([oldAdminPass, newAdminPass, confirmAdminPass], () => {
         </section>
     </div>
 
-    <div v-if="store.isLoading" class="text-center py-6">
-        <Loader />
+    <div v-if="store.isLoading" class="w-full h-full text-center py-6 flex flex-col gap-10 justify-center items-center">
+        <DiceLoader />
     </div>
 
 </template>
