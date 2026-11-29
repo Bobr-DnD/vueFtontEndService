@@ -72,7 +72,13 @@ const perkOwnershipOptions = [
     { id: 'not_owned', label: 'Відсутні у персонажа' }
 ]
 
-const filteredPerksByType = useFilteredArray(computed(() => mapPerksWithCount(selectedCharacter.value.perks, store.session.perks)), computed(() => searchQuery.value.perks), computed(() => types.value.perks))
+// A perk bound to one specific character is only ever offered to that
+// character - everyone else never sees it as an option to add.
+const eligiblePerks = computed(() =>
+    store.session.perks.filter(p => !p.character || p.character === selectedCharacter.value.id)
+)
+
+const filteredPerksByType = useFilteredArray(computed(() => mapPerksWithCount(selectedCharacter.value.perks, eligiblePerks.value)), computed(() => searchQuery.value.perks), computed(() => types.value.perks))
 
 const filteredPerks = computed(() => {
     const ownership = searchQuery.value.perksOwnership

@@ -69,7 +69,11 @@ const perkOwnershipOptions = [
     { id: 'not_owned', label: 'Відсутні у ворога' }
 ]
 
-const filteredPerksByType = useFilteredArray(computed(() => mapPerksWithCount(selectedEnemy.value.perks, store.session.perks)), computed(() => searchQuery.value.perks), computed(() => types.value.perks))
+// A perk bound to a specific character is a character-exclusive perk - an
+// enemy can never be that character, so only unbound perks are ever offered.
+const eligiblePerks = computed(() => store.session.perks.filter(p => !p.character))
+
+const filteredPerksByType = useFilteredArray(computed(() => mapPerksWithCount(selectedEnemy.value.perks, eligiblePerks.value)), computed(() => searchQuery.value.perks), computed(() => types.value.perks))
 
 const filteredPerks = computed(() => {
     const ownership = searchQuery.value.perksOwnership

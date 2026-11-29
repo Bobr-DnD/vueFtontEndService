@@ -193,6 +193,16 @@ async function deletePerk() {
                 <DropDownPerks label="Тип перку" entity_name="perkType" v-model:selected="selectedPerk.type"
                     @update:selected="markDirty('type')" :entity_array="store.session.perkTypes" :important="true" />
 
+                <div class="col-span-full text-lg font-gothic">
+                    <div>Прив'язка до персонажа:</div>
+                    <select v-model="selectedPerk.character" @change="markDirty('character')"
+                        class="w-full appearance-none p-2 m-1 border-2 rounded-lg border-light_gray text-brand-ink font-gothic focus:outline-none focus:ring-2 focus:ring-brand-ink transition cursor-pointer">
+                        <option :value="null">Усі персонажі</option>
+                        <option v-for="character in store.session.characters" :key="character.id"
+                            :value="character.id">{{ character.name }}</option>
+                    </select>
+                </div>
+
                 <InputTextReactive class="col-span-full" placeholder="Опис" fieldName="description"
                     v-model:inputValue="selectedPerk.description" @update:inputValue="markDirty('description')"
                     type="text" />

@@ -133,7 +133,8 @@ export function toNewPerk(perk){
     requirement: perk.requirement ?? {},
     ranks: perk.ranks ?? 0,
     type: perk.type ?? {},
-    notes: perk.notes ?? ''
+    notes: perk.notes ?? '',
+    character: perk.character ?? null
   }
 }
 

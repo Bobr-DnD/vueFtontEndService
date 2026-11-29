@@ -17,6 +17,10 @@ const props = defineProps({
         type: Array,
         required: true
     },
+    characterId: {
+        type: String,
+        required: true
+    },
     perkPoints: {
         type: Number,
         required: true
@@ -51,8 +55,15 @@ const filteredCharacterArray = computed(() => {
     )
 })
 
+// A perk bound to one specific character is only ever offered to that
+// character - everyone else never sees it as an option to add, even though
+// it still shows normally for whoever already has it (see filteredCharacterArray).
+const eligibleSessionPerks = computed(() =>
+    props.session_perks.filter(p => !p.character || p.character === props.characterId)
+)
+
 const filteredSessionArray = computed(() => {
-    const filteredArray = filterPerksByRank(props.character_perks, props.session_perks)
+    const filteredArray = filterPerksByRank(props.character_perks, eligibleSessionPerks.value)
 
     if (!sessionPerksSearchQuery.value.trim()) return filteredArray
     const query = sessionPerksSearchQuery.value.toLowerCase()
