@@ -53,7 +53,10 @@ export default function useEntityEditor({
         // so the usual "already selected" short-circuit would silently skip
         // populating required fields (e.g. `session`) on someone's very first
         // "create" click - always rebuild a fresh draft instead.
-        if (id !== 'new' && selected.value?.id === id) return
+        if (id !== 'new' && selected.value?.id === id) {
+            afterSelect(id)
+            return
+        }
         if (unsavedChanges.value && !confirm(confirmSwitchMessage)) return
 
         load(id)

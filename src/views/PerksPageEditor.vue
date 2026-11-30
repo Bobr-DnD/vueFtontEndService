@@ -137,6 +137,12 @@ async function deletePerk() {
 
             <div v-if="activeTab === 'edit'" class="w-full flex flex-col gap-2">
 
+                <div @click="selectPerk('new')"
+                    :class="selectedPerk.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
+                    class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
+                    <PlusButton class="w-full h-full" />
+                </div>
+
                 <AprroveButtonWithText @click="savePerk" text="Зберегти зміни"
                     :class="[!unsavedChanges && 'pointer-events-none opacity-50']" class="w-full" />
 
@@ -152,7 +158,7 @@ async function deletePerk() {
 
         </section>
 
-        <section class="h-full overflow-y-auto">
+        <section class="h-full">
 
             <section v-if="activeTab === 'base'" class="space-y-2 w-full grid grid-cols-1">
 
@@ -172,11 +178,6 @@ async function deletePerk() {
                 </div>
 
                 <div class="grid grid-cols-4 gap-4 p-2 max-h-[512px] overflow-y-scroll auto-hide-scroll">
-                    <div @click="selectPerk('new')"
-                        :class="selectedPerk.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
-                        class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
-                        <PlusButton class="w-full h-full" />
-                    </div>
 
                     <PerkTile v-for="perk in filteredPerks" :key="perk.id" :perk="perk" @click="selectPerk(perk.id)"
                         :class="selectedPerk.id === perk.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'" />
@@ -198,8 +199,8 @@ async function deletePerk() {
                     <select v-model="selectedPerk.character" @change="markDirty('character')"
                         class="w-full appearance-none p-2 m-1 border-2 rounded-lg border-light_gray text-brand-ink font-gothic focus:outline-none focus:ring-2 focus:ring-brand-ink transition cursor-pointer">
                         <option :value="null">Усі персонажі</option>
-                        <option v-for="character in store.session.characters" :key="character.id"
-                            :value="character.id">{{ character.name }}</option>
+                        <option v-for="character in store.session.characters" :key="character.id" :value="character.id">
+                            {{ character.name }}</option>
                     </select>
                 </div>
 

@@ -143,13 +143,13 @@ async function deleteEntity() {
 
 // Entity functions
 
-function copyEntity(id){
+function copyEntity(id) {
     selectedEntity.value = toNewEntity(structuredClone(toRaw(store.session.entities.find(el => el.id === id))))
     selectedEntity.value.id = 'new'
     activeTab.value = 'edit'
 }
 
-function addCharacteristic(){
+function addCharacteristic() {
     Object.assign(selectedEntity.value.characteristics, toObject(toRaw(newCharacteristic.value)))
     newCharacteristic.value.name = ''
     newCharacteristic.value.value = ''
@@ -187,6 +187,12 @@ function removeEffect(id) {
 
             <div v-if="activeTab === 'edit'" class="w-full flex flex-col gap-2">
 
+                <div @click="selectEntity('new')"
+                    :class="selectedEntity.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
+                    class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
+                    <PlusButton class="w-full h-full" />
+                </div>
+
                 <AprroveButtonWithText @click="saveEntity" text="Зберегти зміни"
                     :class="[!unsavedChanges && 'pointer-events-none opacity-50']" class="w-full" />
 
@@ -221,15 +227,9 @@ function removeEffect(id) {
 
             <div class="grid grid-cols-4 gap-4 p-2 max-h-[512px]">
 
-                <div @click="selectEntity('new')"
-                    :class="selectedEntity.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
-                    class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
-                    <PlusButton class="w-full h-full" />
-                </div>
-
                 <EntityTile v-for="entity in filteredEntities" @click="selectEntity(entity.id)" :key="entity.id"
                     :class="selectedEntity.id === entity.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
-                    :entity="entity" :callback_copy="copyEntity"/>
+                    :entity="entity" :callback_copy="copyEntity" />
 
             </div>
 
@@ -295,8 +295,7 @@ function removeEffect(id) {
                             fieldName="CharacteristicValue" />
 
                         <AprroveButtonWithText class="flex justify-center items-center text-lg"
-                            @click="addCharacteristic()"
-                            text="Додати характеристику" />
+                            @click="addCharacteristic()" text="Додати характеристику" />
                     </div>
 
                 </div>
@@ -364,7 +363,8 @@ function removeEffect(id) {
 
                 <div
                     class="max-h-[512px] overflow-y-auto auto-hide-scroll grid grid-cols-4 gap-4 items-center justify-start">
-                    <EffectTile v-for="effect in filteredEffects" :key="effect.id" :effect="effect" @click="addEffect(effect.id)" />
+                    <EffectTile v-for="effect in filteredEffects" :key="effect.id" :effect="effect"
+                        @click="addEffect(effect.id)" />
                 </div>
 
             </section>

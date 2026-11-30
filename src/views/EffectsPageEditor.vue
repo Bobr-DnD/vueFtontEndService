@@ -127,6 +127,12 @@ async function deleteEffect() {
 
             <div v-if="activeTab === 'edit'" class="w-full flex flex-col gap-2">
 
+                <div @click="selectEffect('new')"
+                    :class="selectedEffect.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
+                    class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
+                    <PlusButton class="w-full h-full" />
+                </div>
+
                 <AprroveButtonWithText @click="saveEffect" text="Зберегти зміни"
                     :class="[!unsavedChanges && 'pointer-events-none opacity-50']" class="w-full" />
 
@@ -153,13 +159,6 @@ async function deleteEffect() {
                 <div
                     class="w-full p-2 max-h-[512px] overflow-y-scroll auto-hide-scroll grid grid-cols-4 gap-4 col-span-full">
 
-                    <div @click="selectEffect('new')"
-                        :class="selectedEffect.id === 'new' && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
-                        class="p-1 rounded-2xl flex justify-center items-center hover:cursor-pointer">
-                        <PlusButton class="w-full h-full" />
-                    </div>
-
-
                     <EffectTile v-for="effect in filteredEffects" :key="effect.id"
                         :class="selectedEffect.id === effect.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
                         class="hover:cursor-pointer" @click="selectEffect(effect.id)" :effect="effect" />
@@ -170,8 +169,8 @@ async function deleteEffect() {
             <section v-if="activeTab === 'edit'" class="h-full col-span-full grid grid-cols-2">
 
                 <InputTextReactive placeholder="Назва" fieldName="name" type="text"
-                    v-model:inputValue="selectedEffect.name" @update:inputValue="markDirty('name')"
-                    :important="true" class="" />
+                    v-model:inputValue="selectedEffect.name" @update:inputValue="markDirty('name')" :important="true"
+                    class="" />
 
                 <InputTextReactive placeholder="Опис" fieldName="description" type="text"
                     v-model:inputValue="selectedEffect.description" @update:inputValue="markDirty('description')"
