@@ -235,6 +235,9 @@ watch([oldAdminPass, newAdminPass, confirmAdminPass], () => {
                 <ArrayStringFromWColorPicker v-model:array="store.editedSession.perkTypes"
                     @update:array="store.markDirty('perkTypes')" label="Типи перків" />
 
+                <ArrayStringFormWIcons v-model:array="store.editedSession.fightStatuses"
+                    @update:array="store.markDirty('fightStatuses')" label="Статуси бою" :setIcon="true" />
+
             </div>
 
             <div v-if="activeTab === 'shared'" class="grid grid-cols-1 gap-4">

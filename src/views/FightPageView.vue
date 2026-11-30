@@ -163,6 +163,14 @@ function onMoveToTile(tileId) {
     pickedToken.value = null
 }
 
+// Same targeting rule as moving a token - admin can adjust it on anyone, a
+// player only on their own connected character. EnemyBar already gates the
+// controls accordingly; the server enforces it too.
+function onSetStatus(targetType, targetId, statusName, delta) {
+    if (!fight.value) return
+    fightStore.setStatus(sessionId.value, fight.value.id, targetType, targetId, statusName, delta)
+}
+
 // An enemy's health lives on its own document now, not on the fight - this
 // goes through the same enemy:updateData path the enemy editor page uses,
 // not fightStore.adminUpdate (which only ever touches the fight doc itself).
@@ -218,7 +226,8 @@ function goBack() {
                     <div class="flex-1 min-w-0 flex flex-col gap-2">
                         <div class="flex-1 min-h-0">
                             <BattleMap :fight="fight" :characters="sessionStore.session.characters"
-                                :enemies="sessionStore.session.enemies" :pickedToken="pickedToken"
+                                :enemies="sessionStore.session.enemies"
+                                :fightStatuses="sessionStore.session.fightStatuses" :pickedToken="pickedToken"
                                 :canMoveToken="canMoveToken" :myCharacterId="characterId" @pick-token="onPickToken"
                                 @move-to-tile="onMoveToTile" />
                         </div>
@@ -235,8 +244,10 @@ function goBack() {
                         <div class="flex-1 min-h-0">
                             <EnemyBar :enemies="fight.enemies" :participants="fight.participants"
                                 :allEnemies="sessionStore.session.enemies"
-                                :allCharacters="sessionStore.session.characters" :isAdmin="isGM"
-                                :selectedEnemyId="selectedEnemyId" @select="selectedEnemyId = $event">
+                                :allCharacters="sessionStore.session.characters"
+                                :fightStatuses="sessionStore.session.fightStatuses" :myCharacterId="characterId"
+                                :isAdmin="isGM" :selectedEnemyId="selectedEnemyId" @select="selectedEnemyId = $event"
+                                @set-status="onSetStatus">
                                 <template #actions>
                                     <button @click="goBack"
                                         class="flex items-center gap-1 px-3 h-10 rounded-lg bg-brand-surface text-brand-text md:hover:cursor-pointer">

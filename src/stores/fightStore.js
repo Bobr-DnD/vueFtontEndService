@@ -57,6 +57,13 @@ export const useFightStore = defineStore('fight', () => {
         socket.emit('fight:move', { sessionId, fightId, targetType, targetId, tileId })
     }
 
+    // Same targeting rule as move: admin can adjust it on anyone, a player
+    // only on their own connected character. Statuses stack - delta +1 adds
+    // one stack of statusName, -1 removes one.
+    function setStatus(sessionId, fightId, targetType, targetId, statusName, delta) {
+        socket.emit('fight:setStatus', { sessionId, fightId, targetType, targetId, statusName, delta })
+    }
+
     function adminUpdate(sessionId, fightId, ops) {
         socket.emit('fight:adminUpdate', { sessionId, fightId, ops })
     }
@@ -98,6 +105,7 @@ export const useFightStore = defineStore('fight', () => {
         joinFight,
         leaveFight,
         move,
+        setStatus,
         adminUpdate,
         setActive,
         deactivate

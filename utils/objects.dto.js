@@ -100,6 +100,7 @@ export function toNewSession(session){
     characteristicsList: session.characteristicsList ?? [],
     currencyTypes: session.currencyTypes ?? [],
     perkTypes: session.perkTypes ?? [],
+    fightStatuses: session.fightStatuses ?? [],
     characters: session.characters ?? [],
     entities: session.entities ?? [],
     enemies: session.enemies ?? [],

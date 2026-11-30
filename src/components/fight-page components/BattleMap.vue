@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { tileCenterPercent, gridTileSizePercent, buildTiles } from '@utils/tileGraph'
+import { returnIcon } from '@utils/icons'
 
 const props = defineProps({
     fight: { type: Object, required: true },
     characters: { type: Array, default: () => [] },
     enemies: { type: Array, default: () => [] }, // sessionStore.session.enemies, to resolve name/image for fight.enemies entries
+    fightStatuses: { type: Array, default: () => [] }, // sessionStore.session.fightStatuses catalog, to resolve a token's status icon
     pickedToken: { type: Object, default: null }, // { type: 'character'|'enemy', id }
     canMoveToken: { type: Function, default: () => false }, // (token) => boolean
     selectedTileId: { type: String, default: null }, // externally-selected tile (e.g. admin preview) to highlight, independent of hover
@@ -73,7 +75,8 @@ const characterTokens = computed(() => (props.fight.participants ?? []).map(p =>
         id: p.character,
         name: character?.name ?? '?',
         image: character?.image ?? null,
-        position: p.position
+        position: p.position,
+        statuses: p.statuses
     }
 }))
 
@@ -84,9 +87,28 @@ const enemyTokens = computed(() => (props.fight.enemies ?? []).map(e => {
         id: e.enemy,
         name: enemy?.name ?? '?',
         image: enemy?.image ?? null,
-        position: e.position
+        position: e.position,
+        statuses: e.statuses
     }
 }))
+
+// Statuses stack - group into one badge per distinct name with a count,
+// icon + "xN" only (no name text, just a title tooltip).
+function groupedStatuses(statuses) {
+    const counts = new Map()
+    for (const name of statuses ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
+    return [...counts.entries()].map(([name, count]) => ({
+        name,
+        count,
+        icon: statusIcon(name)
+    }))
+}
+
+function statusIcon(statusName) {
+    if (!statusName) return null
+    const status = props.fightStatuses.find(s => s.name === statusName)
+    return status ? returnIcon(status.icon).icon : null
+}
 
 const allTokens = computed(() => [...characterTokens.value, ...enemyTokens.value])
 
@@ -288,6 +310,17 @@ const radialSpokes = computed(() => {
                     <span v-else class="battle-token__initial">{{ token.name?.[0] ?? '?' }}</span>
                 </div>
 
+                <!-- Status badges - purely informational here, setting them
+                 happens from EnemyBar's per-card controls, not the map. Icon
+                 + stack count only, no name text. -->
+                <div v-if="groupedStatuses(token.statuses).length" class="battle-token__statuses">
+                    <div v-for="s in groupedStatuses(token.statuses)" :key="s.name" :title="s.name"
+                        class="battle-token__status">
+                        <component v-if="s.icon" :is="s.icon" class="w-full h-full" />
+                        <span class="battle-token__status-count">x{{ s.count }}</span>
+                    </div>
+                </div>
+
                 <span class="battle-token__label">{{ token.name }}</span>
             </div>
 
@@ -391,6 +424,38 @@ const radialSpokes = computed(() => {
 
 .battle-token--mine.battle-token--picked {
     box-shadow: 0 0 0 3px #FABC3F, 0 0 0 6px rgb(var(--brand-accent-hover));
+}
+
+.battle-token__statuses {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    display: flex;
+    gap: 2px;
+    pointer-events: none;
+}
+
+.battle-token__status {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+    border-radius: 9999px;
+    background: rgb(var(--brand-accent-hover));
+    color: #F2E9E4;
+}
+
+.battle-token__status-count {
+    position: absolute;
+    bottom: -6px;
+    right: -4px;
+    font-size: 8px;
+    line-height: 1;
+    font-weight: 700;
+    color: #F2E9E4;
+    background: rgba(13, 13, 13, 0.85);
+    border-radius: 9999px;
+    padding: 1px 2px;
 }
 
 .battle-token__label {

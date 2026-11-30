@@ -1,16 +1,55 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { returnIcon } from '@utils/icons'
 
 const props = defineProps({
     enemies: { type: Array, default: () => [] }, // fight.enemies - {enemy: id, position} entries
     participants: { type: Array, default: () => [] }, // fight.participants
     allEnemies: { type: Array, default: () => [] }, // sessionStore.session.enemies, to resolve name/image/health
     allCharacters: { type: Array, default: () => [] }, // sessionStore.session.characters, to resolve name/image/health
+    fightStatuses: { type: Array, default: () => [] }, // sessionStore.session.fightStatuses catalog
+    myCharacterId: { type: String, default: null }, // viewer's own connected character (player mode) - who they're allowed to set a status on
     isAdmin: { type: Boolean, default: false },
     selectedEnemyId: { type: String, default: null }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'set-status'])
+
+// Admin can set a status on anyone; a player only on their own character -
+// never on an enemy, never on someone else's character. Matches the exact
+// rule fight:move already enforces for repositioning.
+function canSetEnemyStatus() {
+    return props.isAdmin
+}
+
+function canSetCharacterStatus(participant) {
+    return props.isAdmin || participant.character === props.myCharacterId
+}
+
+// Statuses stack - the same name can appear more than once in the array -
+// so the display groups them into one badge per distinct name with a count,
+// icon + "xN" only, no name text (hover still shows it via title).
+function groupStatuses(statuses) {
+    const counts = new Map()
+    for (const name of statuses ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
+    return [...counts.entries()].map(([name, count]) => ({ name, count }))
+}
+
+function statusIcon(name) {
+    const status = props.fightStatuses.find(s => s.name === name)
+    return status ? returnIcon(status.icon).icon : null
+}
+
+function removeStatusStack(targetType, targetId, name) {
+    emit('set-status', targetType, targetId, name, -1)
+}
+
+function onAddStatus(targetType, targetId, event) {
+    const name = event.target.value
+    event.target.value = ''
+    if (!name) return
+    emit('set-status', targetType, targetId, name, 1)
+}
 
 const FILTERS = [
     { value: 'all', label: 'Всі' },
@@ -80,6 +119,22 @@ function enemyOf(entry) {
                         <span class="font-semibold truncate">{{ enemyOf(entry)?.name ?? '?' }}</span>
                     </div>
 
+                    <div class="flex items-center flex-wrap gap-1 shrink-0 mb-1" @click.stop>
+                        <button v-for="s in groupStatuses(entry.statuses)" :key="s.name" :title="s.name"
+                            :disabled="!canSetEnemyStatus()" @click="removeStatusStack('enemy', entry.enemy, s.name)"
+                            class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-brand-base border border-brand-subtle text-xs disabled:cursor-default md:hover:cursor-pointer">
+                            <component :is="statusIcon(s.name)" class="w-4 h-4" />
+                            <span>x{{ s.count }}</span>
+                        </button>
+
+                        <select v-if="canSetEnemyStatus()" value=""
+                            @change="onAddStatus('enemy', entry.enemy, $event)"
+                            class="text-xs px-1 py-0.5 rounded bg-brand-base border border-brand-subtle text-brand-text md:hover:cursor-pointer">
+                            <option value="" disabled>+ статус</option>
+                            <option v-for="s in fightStatuses" :key="s.id" :value="s.name">{{ s.name }}</option>
+                        </select>
+                    </div>
+
                     <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
                         <div v-for="h in enemyOf(entry)?.health ?? []" :key="h.id" class="text-xs">
                             <div class="flex justify-between"><span>{{ h.name }}</span><span>{{ h.value }}/{{ h.max
@@ -101,6 +156,23 @@ function enemyOf(entry) {
                         <img v-if="characterOf(participant)?.image" :src="characterOf(participant).image"
                             :alt="characterOf(participant)?.name" class="w-8 h-8 rounded-full object-cover" />
                         <span class="font-semibold truncate">{{ characterOf(participant)?.name ?? '?' }}</span>
+                    </div>
+
+                    <div class="flex items-center flex-wrap gap-1 shrink-0 mb-1" @click.stop>
+                        <button v-for="s in groupStatuses(participant.statuses)" :key="s.name" :title="s.name"
+                            :disabled="!canSetCharacterStatus(participant)"
+                            @click="removeStatusStack('character', participant.character, s.name)"
+                            class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-brand-base border border-brand-subtle text-xs disabled:cursor-default md:hover:cursor-pointer">
+                            <component :is="statusIcon(s.name)" class="w-4 h-4" />
+                            <span>x{{ s.count }}</span>
+                        </button>
+
+                        <select v-if="canSetCharacterStatus(participant)" value=""
+                            @change="onAddStatus('character', participant.character, $event)"
+                            class="text-xs px-1 py-0.5 rounded bg-brand-base border border-brand-subtle text-brand-text md:hover:cursor-pointer">
+                            <option value="" disabled>+ статус</option>
+                            <option v-for="s in fightStatuses" :key="s.id" :value="s.name">{{ s.name }}</option>
+                        </select>
                     </div>
 
                     <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">

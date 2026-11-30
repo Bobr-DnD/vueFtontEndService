@@ -271,7 +271,8 @@ function removeEnemyFromFight(enemyId) {
                      to the same aspect ratio keeps the preview honest. -->
                     <div class="max-w-3xl mx-auto aspect-video">
                         <BattleMap :fight="selectedFight" :characters="sessionStore.session.characters"
-                            :enemies="sessionStore.session.enemies" :canMoveToken="() => false" />
+                            :enemies="sessionStore.session.enemies"
+                            :fightStatuses="sessionStore.session.fightStatuses" :canMoveToken="() => false" />
                     </div>
                 </div>
             </section>
