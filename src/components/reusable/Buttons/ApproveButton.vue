@@ -1,5 +1,5 @@
 <script setup>
-import { Check } from 'lucide-vue-next';
+import { Check } from '@lucide/vue';
 </script>
 
 <template>

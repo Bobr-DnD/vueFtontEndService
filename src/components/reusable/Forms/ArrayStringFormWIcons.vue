@@ -76,7 +76,7 @@ async function update(){
 
             <IconsDropdown v-if="props.setIcon" :icon="item.icon" :field_id="item.id" :callback="updateIcon" />
 
-            <DeleteButton class="bg-brand-accent text-brand-text" @click="removeItem(item.id)" />
+            <DeleteButton class="bg-brand-accent text-brand-text h-12 w-12" @click="removeItem(item.id)" />
 
         </div>
 

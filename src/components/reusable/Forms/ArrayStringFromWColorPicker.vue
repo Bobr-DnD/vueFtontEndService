@@ -67,7 +67,7 @@ function updateColor(id, color) {
             <input type="color" :value="item.color || '#3BFF00'" @change="updateColor(item.id, $event.target.value)" :id="`${item.id}-color`"
                 class="w-full h-full p-0">
 
-            <DeleteButton class="bg-brand-accent text-brand-text" @click="removeItem(item.id)" />
+            <DeleteButton class="bg-brand-accent text-brand-text h-12 w-12" @click="removeItem(item.id)" />
 
         </div>
 

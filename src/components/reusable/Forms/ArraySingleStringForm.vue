@@ -58,7 +58,7 @@ async function update() {
             <input v-model.lazy="item.name" type="text" placeholder="Назва" @change="update" :id="item.id"
                 class="p-2 border-2 text-md border-brand-subtle rounded-lg text-brand-ink w-full focus:outline-none focus:ring-2 focus:ring-brand-ink transition" />
 
-            <DeleteButton class="bg-brand-accent text-brand-text" @click="removeItem(item.id)" />
+            <DeleteButton class="bg-brand-accent text-brand-text h-12 w-12" @click="removeItem(item.id)" />
 
         </div>
 
