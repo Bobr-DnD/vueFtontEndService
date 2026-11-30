@@ -157,7 +157,7 @@ async function deleteEffect() {
                 </div>
 
                 <div
-                    class="w-full p-2 max-h-[512px] overflow-y-scroll auto-hide-scroll grid grid-cols-4 gap-4 col-span-full">
+                    class="w-full p-2 overflow-y-scroll auto-hide-scroll grid grid-cols-4 gap-4 col-span-full">
 
                     <EffectTile v-for="effect in filteredEffects" :key="effect.id"
                         :class="selectedEffect.id === effect.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"

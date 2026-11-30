@@ -177,7 +177,7 @@ async function deletePerk() {
                     <SearchInputBlack v-model:searchQuery="searchQuery" class="w-1/2" />
                 </div>
 
-                <div class="grid grid-cols-4 gap-4 p-2 max-h-[512px] overflow-y-scroll auto-hide-scroll">
+                <div class="grid grid-cols-4 gap-4 p-2 overflow-y-scroll auto-hide-scroll">
 
                     <PerkTile v-for="perk in filteredPerks" :key="perk.id" :perk="perk" @click="selectPerk(perk.id)"
                         :class="selectedPerk.id === perk.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'" />

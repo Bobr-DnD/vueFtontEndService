@@ -225,7 +225,7 @@ function removeEffect(id) {
                 <SearchInputBlack v-model:searchQuery="searchQuery" class="w-1/2" />
             </div>
 
-            <div class="grid grid-cols-4 gap-4 p-2 max-h-[512px]">
+            <div class="grid grid-cols-4 gap-4 p-2">
 
                 <EntityTile v-for="entity in filteredEntities" @click="selectEntity(entity.id)" :key="entity.id"
                     :class="selectedEntity.id === entity.id && 'outline outline-4 outline-offset-[-1px] outline-brand-accent'"
