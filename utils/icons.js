@@ -68,7 +68,8 @@ import {
     EyeOff,
     ZapOff,
     RotateCcwClock,
-
+    Mouth,
+    ShieldHalf
 
 } from '@lucide/vue'
 
@@ -180,6 +181,9 @@ export const iconsList = [
     {
         id: 'shield', icon: Shield, category: 'armor'
     },
+    {
+        id: 'shield-half', icon: ShieldHalf, category: 'armor'
+    },
 
     // magic / effects
     {
@@ -279,6 +283,9 @@ export const iconsList = [
         id: 'silence-mouth', icon: MouthOff, category: 'misc'
     },
     {
+        id: 'rotatmouth', icon: Mouth, category: 'misc'
+    },
+    {
         id: 'eye-off', icon: EyeOff, category: 'misc'
     },
     {
@@ -314,6 +321,7 @@ export const iconsList = [
     {
         id: 'rotate-ccw-clock', icon: RotateCcwClock, category: 'misc'
     },
+
 ]
 
 export function returnIcon(name) {
