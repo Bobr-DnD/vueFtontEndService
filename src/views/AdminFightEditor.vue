@@ -154,8 +154,6 @@ function addEnemyToFight(enemyId) {
 }
 
 function removeEnemyFromFight(entryId) {
-    const confirmRemove = confirm('Прибрати ворога з бою?');
-    if (!confirmRemove) return;
     selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.id !== entryId);
     markDirty('enemies');
 }
