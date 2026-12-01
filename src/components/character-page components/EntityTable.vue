@@ -154,8 +154,8 @@ function getFilteredSessionEntities(type) {
                             {{ entity.name }}
                         </div>
                         <div class="justify-self-center">{{ entity.price }}</div>
-                        <AddButton  @click="addEntity(entity)" class="w-12 justify-self-end" />
-                        <div class="col-span-3 text-sm">{{ entity.description }}</div>
+                        <AddButton  @click="addEntity(entity)" class="w-12 justify-self-end row-span-2" />
+                        <div class="col-span-2 text-sm">{{ entity.description }}</div>
                     </div>
                 </div>
 
