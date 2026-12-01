@@ -51,9 +51,27 @@ import {
     Heart,
     Flame,
     Activity,
-    BookOpenText
+    BookOpenText,
+    X,
+    OctagonX,
+    EarOff,
+    MessageCircleX,
+    MouthOff,
+    FaceAngry,
+    Wand,
+    WandSparkles,
+    Pause,
+    OctagonPause,
+    ArrowDownToDot,
+    ChevronsDown,
+    ArrowDownToLine,
+    EyeOff,
+    ZapOff,
+    RotateCcwClock,
+    Mouth,
+    ShieldHalf
 
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 export const iconsCategories = [
     'weapons',
@@ -163,6 +181,9 @@ export const iconsList = [
     {
         id: 'shield', icon: Shield, category: 'armor'
     },
+    {
+        id: 'shield-half', icon: ShieldHalf, category: 'armor'
+    },
 
     // magic / effects
     {
@@ -249,6 +270,58 @@ export const iconsList = [
     {
         id: 'medal', icon: Medal, category: 'misc'
     },
+    {
+        id: 'mark', icon: X, category: 'misc'
+    },
+    {
+        id: 'octagon-mark', icon: OctagonX, category: 'misc'
+    },
+    {
+        id: 'silence-ear', icon: EarOff, category: 'misc'
+    },
+    {
+        id: 'silence-mouth', icon: MouthOff, category: 'misc'
+    },
+    {
+        id: 'rotatmouth', icon: Mouth, category: 'misc'
+    },
+    {
+        id: 'eye-off', icon: EyeOff, category: 'misc'
+    },
+    {
+        id: 'zap-off', icon: ZapOff, category: 'misc'
+    },
+    {
+        id: 'silence-message', icon: MessageCircleX, category: 'misc'
+    },
+    {
+        id: 'angry', icon: FaceAngry, category: 'misc'
+    },
+    {
+        id: 'wand', icon: Wand, category: 'misc'
+    },
+    {
+        id: 'wand-sparkles', icon: WandSparkles, category: 'misc'
+    },
+    {
+        id: 'pause', icon: Pause, category: 'misc'
+    },
+    {
+        id: 'pause-octagon', icon: OctagonPause, category: 'misc'
+    },
+    {
+        id: 'arrow-down-to-dot', icon: ArrowDownToDot, category: 'misc'
+    },
+    {
+        id: 'arrow-down-to-line', icon: ArrowDownToLine, category: 'misc'
+    },
+    {
+        id: 'chevrons-down', icon: ChevronsDown, category: 'misc'
+    },
+    {
+        id: 'rotate-ccw-clock', icon: RotateCcwClock, category: 'misc'
+    },
+
 ]
 
 export function returnIcon(name) {

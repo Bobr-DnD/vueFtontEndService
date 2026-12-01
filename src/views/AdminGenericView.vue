@@ -6,13 +6,14 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useAuthStore } from '@/stores/authStore';
 
 import SideSladierSessionStatus from '@/components/reusable/SideSladierSessionStatus.vue';
+import DesktopOnlyGate from '@/components/reusable/DesktopOnlyGate.vue';
 
 const sessionId = useRoute().params.sessionId
 const store = useSessionStore()
 const authStore = useAuthStore()
 
 onMounted(async () => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'admin') })
     store.loadSession(sessionId)
 })
 
@@ -21,14 +22,16 @@ onBeforeUnmount(() => {
 })
 
 watch(reconnectCount, () => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'admin') })
     store.loadSession(sessionId)
 })
 
 </script>
 
 <template>
-    <RouterView />
+    <DesktopOnlyGate>
+        <RouterView />
+    </DesktopOnlyGate>
 
     <SideSladierSessionStatus v-if="!store.isLoading" :status="connected" :charactersIds="store.charactersIds"
         :charactersOnlineIds="store.charactersOnlineIds" class="fixed inset-0 top-16 pointer-events-none" @click.stop />

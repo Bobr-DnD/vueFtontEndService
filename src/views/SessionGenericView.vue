@@ -13,7 +13,7 @@ const gameStore = useGameStore()
 const authStore = useAuthStore()
 
 onMounted(() => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'user') })
     sessionStore.loadSession(sessionId)
 })
 
@@ -31,7 +31,7 @@ onBeforeUnmount(() => {
 })
 
 watch(reconnectCount, () => {
-    socket.emit('session:join', sessionId, { token: authStore.getToken(sessionId) })
+    socket.emit('session:join', sessionId, { token: authStore.getTokenForRole(sessionId, 'user') })
     sessionStore.loadSession(sessionId)
 })
 

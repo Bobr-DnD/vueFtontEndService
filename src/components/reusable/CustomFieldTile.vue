@@ -2,16 +2,21 @@
 import { ref, onMounted, nextTick } from 'vue';
 import { CursorArrowRippleIcon } from '@heroicons/vue/24/solid'
 import DeleteButton from './Buttons/DeleteButton.vue';
+import ApproveButton from './Buttons/ApproveButton.vue';
 import { notify } from '/utils/notification';
 
 const fields = defineModel('fields', { type: Object, required: true })
+
+const props = defineProps({
+    removable: { type: Boolean, default: true } // false for e.g. shared resources, where only admin may add/remove fields
+})
 
 const nameInput = ref(null)
 const valueInput = ref(null)
 const descriptionInputs = ref(null)
 const openDescriptions = ref({})
 
-const inputStyle = 'py-1 px-2 border-2 text-base text-clip font-gothic border-darkred-light_gray rounded-lg text-darkred-dark w-full focus:border-darkred-dark transition disabled:bg-darkred-dark disabled:text-darkred-light'
+const inputStyle = 'py-1 px-2 border-2 text-base text-clip font-gothic border-brand-subtle rounded-lg text-brand-ink w-full focus:border-brand-base transition disabled:bg-brand-base disabled:text-brand-text'
 
 function autoResize(el) {
     if (!el) return
@@ -55,12 +60,16 @@ function openDescription(field) {
 
 function closeDescription(field) {
     openDescriptions.value[field.id] = false
-    commitField(field)
 }
 
-function commitField(field) {
+// The only thing that actually commits a field's edits - typing/blurring no
+// longer auto-saves on its own, since that gave no feedback that anything
+// was actually persisted. Approve is the one explicit, visible moment a
+// field's current local edits (name/value/description together) go out.
+function approveField(field) {
     if (!validate(field)) return
     fields.value = [...fields.value]
+    notify({ message: `Поле "${field.name}" збережено`, type: 'success' })
 }
 
 function removeField(id) {
@@ -72,7 +81,7 @@ function removeField(id) {
 <template>
 
     <div v-for="field in fields" :key="field.id"
-        class='grid justify-center items-center gap-4 p-2 border-2 rounded-lg border-darkred-light_gray grid-cols-[1fr_44px]'>
+        class='grid justify-center items-center gap-4 p-2 border-2 rounded-lg border-brand-subtle grid-cols-[1fr_44px]'>
 
         <form class="grid grid-cols-2 gap-2 font-univers">
 
@@ -81,7 +90,7 @@ function removeField(id) {
                     Назва:
                 </label>
 
-                <input ref="nameInput" type="text" :id="`${field.id}-name`" v-model="field.name" @blur="commitField(field)"
+                <input ref="nameInput" type="text" :id="`${field.id}-name`" v-model="field.name"
                     :class="inputStyle">
 
                 <label for="`${field.id}-description`">
@@ -95,11 +104,11 @@ function removeField(id) {
                 </label>
 
                 <input ref="valueInput" :type="typeof field.value" :id="`${field.id}-value`" v-model="field.value"
-                    @blur="commitField(field)" :class="inputStyle">
+                    :class="inputStyle">
             </div>
 
             <div v-if="!openDescriptions[field.id]" @click="openDescription(field)"
-                class="col-span-full flex items-center gap-2 py-1 px-2 border-2 rounded-lg border-darkred-light_gray text-darkred-dark cursor-pointer">
+                class="col-span-full flex items-center gap-2 py-1 px-2 border-2 rounded-lg border-brand-subtle text-brand-text cursor-pointer">
                 <CursorArrowRippleIcon class="w-5 h-5 shrink-0" />
                 <span class="truncate">{{ field.description || 'Опис' }}</span>
             </div>
@@ -110,10 +119,13 @@ function removeField(id) {
 
         </form>
 
-        <div class="h-full self-center flex items-center py-4 gap-2">
+        <div class="h-full self-center flex flex-col items-center py-4 gap-2">
 
-            <DeleteButton @click="removeField(field.id)"
-                class="flex justify-center items-center text-xl w-11 h-11 bg-darkred-red text-darkred-light" />
+            <ApproveButton @click="approveField(field)"
+                class="flex justify-center items-center text-xl w-11 h-11" />
+
+            <DeleteButton v-if="props.removable" @click="removeField(field.id)"
+                class="flex justify-center items-center text-xl w-11 h-11 bg-brand-accent text-brand-text" />
         </div>
     </div>
 

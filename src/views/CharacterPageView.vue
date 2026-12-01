@@ -1,13 +1,15 @@
 <script setup>
 import { reactive, ref, onBeforeUnmount, watch, toRaw, computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon } from '@heroicons/vue/24/solid'
+import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon, UserGroupIcon } from '@heroicons/vue/24/solid'
 
 import { checkObjectFieldExisting } from '/utils/entityHelper'
 import { toNewCharacterObject } from '/utils/objects.dto';
 import { socket } from '@ws/webSocket';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useGameStore } from '@/stores/gameStore';
+import { useFightStore } from '@/stores/fightStore';
+import { useRouter } from 'vue-router';
 
 import SessionViewNavigtaion from '@/components/navigations/SessionViewNavigtaion.vue';
 import PerkTable from '@/components/character-page components/PerkTable.vue';
@@ -18,8 +20,7 @@ import characterCardSmall from '@/components/character-page components/Character
 import Experience from '@/components/character-page components/Experience.vue';
 import CurrencyTable from '@/components/character-page components/CurrencyTable.vue';
 import HideButton from '@/components/reusable/Buttons/HideButton.vue';
-import CloseButtonRedBG from '@/components/reusable/Buttons/CloseButtonRedBG.vue';
-import PlusButton from '@/components/reusable/Buttons/PlusButton.vue';
+import CloseButtonBackground from '@/components/reusable/Buttons/CloseButtonBackground.vue';
 import AprroveButtonWithText from '@/components/reusable/Buttons/AprroveButtonWithText.vue';
 import CustomFieldsEditor from '@/components/reusable/CustomFieldsEditor.vue';
 import TextAreaEditor from '@/components/reusable/TextAreaEditor.vue';
@@ -41,6 +42,14 @@ const characterId = computed(() => route.params.characterId)
 const sessionId = computed(() => route.params.sessionId)
 const sessionStore = useSessionStore()
 const gameStore = useGameStore()
+const fightStore = useFightStore()
+const router = useRouter()
+
+fightStore.checkActiveFight()
+
+function openFight() {
+    router.push(`/session/${sessionId.value}/character/${characterId.value}/fight`)
+}
 
 const effects_hidden = computed({
     get: () => gameStore.effects_hidden[characterId.value],
@@ -57,6 +66,10 @@ const custom_hidden = computed({
 const custom_modal_hidden = computed({
     get: () => gameStore.custom_modal_hidden[characterId.value],
     set: (val) => { gameStore.custom_modal_hidden[characterId.value] = val }
+})
+const shared_hidden = computed({
+    get: () => gameStore.shared_hidden[characterId.value],
+    set: (val) => { gameStore.shared_hidden[characterId.value] = val }
 })
 const loadouts_hidden = computed({
     get: () => gameStore.loadouts_hidden[characterId.value],
@@ -175,6 +188,20 @@ function updateCustomFields(fields) {
     queueUpdate(['customFields'], 'Оновлено додаткові поля')
 }
 
+// Shared fields live on the Session, not the Character - only admin can
+// create one (via the session editor), but every player can edit an
+// existing one's value, visible to everyone immediately, so this commits
+// straight away instead of going through the character-only
+// queueUpdate/character:updateData path above.
+function updateSharedFields(fields) {
+    sessionStore.session.sharedFields = fields
+    socket.emit('session:updateSharedFields', {
+        sessionId: sessionId.value,
+        ops: [{ op: 'replace', path: '/sharedFields', value: fields }],
+        message: 'Оновлено спільні ресурси'
+    })
+}
+
 function addPerk(message) {
 
     if (state.character.perkPoints > 0) state.character.perkPoints--;
@@ -201,7 +228,7 @@ function togglePicker(healthId) {
 </script>
 
 <template>
-    <SessionViewNavigtaion />
+    <SessionViewNavigtaion v-if="!sessionStore.isLoading" />
 
     <div v-if="sessionStore.isLoading" class="w-full h-full text-center py-6 flex flex-col gap-10 justify-center items-center">
         <DiceLoader />
@@ -220,8 +247,12 @@ function togglePicker(healthId) {
                 :perkPoints="state.character.perkPoints" :level="state.character.level" :callback="addExperience"
                 :class="state.characterIsUpdating && 'pointer-events-none'" />
 
-            <AprroveButtonWithText text="🎲 Кинути кубик" class="w-full h-12 flex justify-center items-center"
-                @click="dice_modal_hidden = false" />
+            <button @click="dice_modal_hidden = false" class="w-full h-12 p-2 rounded-lg border-2 border-brand-base bg-brand-subtle 
+                text-brand-ink text-xl font-semibold tracking-wide md:hover:bg-brand-accent md:hover:text-brand-text active:bg-brand-accent-hover">
+                    🎲 Кинути кубик</button>
+
+            <AprroveButtonWithText v-if="fightStore.activeFightInfo" :text="`⚔ Відкрити бій: ${fightStore.activeFightInfo.name}`"
+                class="w-full h-12 flex justify-center items-center" @click="openFight" />
 
             <TextAreaEditor class="lg:grid hidden" fieldName="playerNotes" name="Записки гравця"
                 :value="state.character.playerNotes" :callback="updateCharacterNotes" />
@@ -234,7 +265,7 @@ function togglePicker(healthId) {
                 <div v-for="h in state.character.health" :key="h.id">
 
                     <div class=" p-1 grow cursor-pointer relative">
-                        <CursorArrowRippleIcon class="w-5 h-5 absolute top-2 right-2 text-darkred-dark" />
+                        <CursorArrowRippleIcon class="w-5 h-5 absolute top-2 right-2 text-brand-accent" />
                         <ProgressiveBar @click="togglePicker(h.id)" :value="h.value" :valueMax="h.max" :text="h.name"
                             :colors="h.colors" />
                     </div>
@@ -263,24 +294,36 @@ function togglePicker(healthId) {
                             <CustomFieldTile :fields="state.character.customFields"
                                 @update:fields="updateCustomFields" />
 
-                            <PlusButton @click="custom_modal_hidden = !custom_modal_hidden" class="w-16 h-14 col-span-full mt-2 mx-auto text-center border-4 border-darkred-dark rounded-lg 
-           transition-all duration-300 ease-out md:hover:cursor-pointer
-           bg-gradient-to-br from-darkred-dark to-darkred-light
-           md:hover:from-darkred-red md:hover:to-darkred-dark relative overflow-hidden group" />
+                            <AprroveButtonWithText @click="custom_modal_hidden = !custom_modal_hidden" text="Створити нове поле" class="col-span-full mt-2 mx-auto px-4 text-xl" />
                         </div>
                     </div>
 
                     <div @click="custom_modal_hidden = true" v-if="!custom_modal_hidden && !custom_hidden"
-                        class="fixed inset-0 flex items-center justify-center z-50 bg-darkred-dark/50 md:hover:cursor-pointer">
+                        class="fixed inset-0 flex items-center justify-center z-50 bg-brand-base/50 md:hover:cursor-pointer">
 
                         <div @click.stop
-                            class="max-w-[480px] w-full mx-2 p-2 grid grid-cols-1 gap-2 rounded-xl bg-darkred-dark relative">
+                            class="max-w-[480px] w-full mx-2 p-2 grid grid-cols-1 gap-2 rounded-xl bg-brand-base relative">
                             <div>
-                                <CloseButtonRedBG @click="custom_modal_hidden = true" />
+                                <CloseButtonBackground @click="custom_modal_hidden = true" />
                             </div>
 
                             <CustomFieldsEditor class="hover:cursor-default" :name="'CustomFields_'"
                                 :callback="addCustomField" />
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="checkObjectFieldExisting(sessionStore.session.sharedFields)"
+                    class="flex flex-col gap-2 lg:col-span-full">
+                    <HideButton class="w-full" textShow="Показати спільні ресурси"
+                        textHide="Приховати спільні ресурси" :hidden="shared_hidden" :mainIcon="UserGroupIcon"
+                        @click="shared_hidden = !shared_hidden" />
+
+                    <div class="grid transition-all duration-300 ease-in-out"
+                        :style="{ gridTemplateRows: shared_hidden ? '0fr' : '1fr' }">
+                        <div class="overflow-hidden flex flex-col lg:grid lg:grid-cols-2  gap-2">
+                            <CustomFieldTile :fields="sessionStore.session.sharedFields" :removable="false"
+                                @update:fields="updateSharedFields" />
                         </div>
                     </div>
                 </div>
@@ -334,7 +377,7 @@ function togglePicker(healthId) {
 
             <section class="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
                 <PerkTable :session_perks="sessionStore.session.perks" :character_perks="state.character.perks"
-                    :perkPoints="1" :callback="addPerk" />
+                    :characterId="characterId" :perkPoints="1" :callback="addPerk" />
 
                 <EntityTable :character_entities="state.character.entities"
                     :session_entities="sessionStore.session.entities" :types="sessionStore.session.entityTypes"
@@ -353,7 +396,7 @@ function togglePicker(healthId) {
 
     <Transition name="offline-fade">
         <div v-if="gameStore.isBackendOffline"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-darkred-dark/50">
+            class="fixed inset-0 z-50 flex items-center justify-center bg-brand-base/50">
             <BackendOffline class="w-[90vw] lg:w-[650px]" />
         </div>
     </Transition>

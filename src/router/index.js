@@ -8,11 +8,15 @@ import SessionView from "@/views/SingleSessionView.vue";
 import NotFoundView from '@/views/NotFoundView.vue'
 import CharacterPageView from "@/views/CharacterPageView.vue";
 import CharacterPageEditor from "@/views/CharacterPageEditor.vue";
+import EnemyPageEditor from "@/views/EnemyPageEditor.vue";
 import EntitiesPageEditor from "@/views/EntitiesPageEditor.vue";
 import SessionPageEditor from "@/views/SessionPageEditor.vue";
 import EffectsPageEditor from "@/views/EffectsPageEditor.vue";
 import PerksPageEditor from "@/views/PerksPageEditor.vue";
 import LogsPageEditor from "@/views/LogsPageEditor.vue";
+import AdminFightEditor from "@/views/AdminFightEditor.vue";
+import FightPageView from "@/views/FightPageView.vue";
+import ColorSchemaTestView from "@/views/ColorSchemaTestView.vue";
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -47,6 +51,11 @@ const router = createRouter({
                     component: CharacterPageEditor
                 },
                 {
+                    path: 'enemies',
+                    name: 'enemies_editor',
+                    component: EnemyPageEditor
+                },
+                {
                     path: 'entities',
                     name: 'entities_editor',
                     component: EntitiesPageEditor
@@ -65,6 +74,16 @@ const router = createRouter({
                     path: 'logs',
                     name: 'logs_editor',
                     component: LogsPageEditor
+                },
+                {
+                    path: 'fight',
+                    name: 'fight_editor',
+                    component: AdminFightEditor
+                },
+                {
+                    path: 'fight/:fightId/live',
+                    name: 'fight_live',
+                    component: FightPageView
                 }
             ]
         },
@@ -82,8 +101,18 @@ const router = createRouter({
                     path: 'character/:characterId',
                     name: 'session_character_view',
                     component: CharacterPageView
+                },
+                {
+                    path: 'character/:characterId/fight',
+                    name: 'session_character_fight',
+                    component: FightPageView
                 }
             ]
+        },
+        {
+            path: '/theme-test',
+            name: 'theme_test',
+            component: ColorSchemaTestView
         },
         {
             path: '/:catchAll(.*)',

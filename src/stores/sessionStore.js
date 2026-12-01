@@ -62,7 +62,6 @@ export const useSessionStore = defineStore('session', () => {
         copySession()
 
         socket.emit('session:updateDataNotify', res.data.id)
-        unsavedChanges.value = false
     }
 
     async function deleteSession(sessionId) {
@@ -100,10 +99,22 @@ export const useSessionStore = defineStore('session', () => {
         socket.off('session:update', onSessionUpdate)
         socket.off('error', onSocketError)
         socket.off('disconnect', onSocketDisconnect)
+        session.value = null
     }
 
     function onSessionUpdateDataNotify(newSession) {
         session.value = toNewSession(newSession)
+
+        // editedSession is a frozen draft (only refreshed on load/save/discard)
+        // so the admin's own in-progress edits elsewhere in the editor survive
+        // a live update - but sharedFields is multiplayer-edited data (a
+        // player, or another admin tab, can change it at any moment) and
+        // should track the live value as long as this admin hasn't started
+        // editing it themselves.
+        if (editedSession.value && !dirtyFields.value.has('sharedFields')) {
+            editedSession.value.sharedFields = session.value.sharedFields
+        }
+
         notifySyncSuccess()
     }
 
@@ -135,8 +146,12 @@ export const useSessionStore = defineStore('session', () => {
 
     //service functions
     function copySession() {
+        // editedSession now matches session exactly, so nothing is unsaved -
+        // loadSession relies on this to clear stale state from a prior edit
+        // that was never saved or discarded (e.g. navigating away mid-edit).
         editedSession.value = (structuredClone(toRaw(session.value)))
         dirtyFields.value = new Set()
+        unsavedChanges.value = false
     }
 
     function markUnsaved() {
@@ -158,7 +173,6 @@ export const useSessionStore = defineStore('session', () => {
 
     function discardChanges() {
         copySession()
-        unsavedChanges.value = false
         notify({ message: 'Зміни анульовані', type: 'warning' })
     }
 

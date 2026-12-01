@@ -27,60 +27,69 @@ function decodePayload(token) {
     }
 }
 
-const ROLE_RANK = { user: 1, admin: 2 }
-
 export const useAuthStore = defineStore('auth', () => {
+    // Keyed by sessionId, then by role - an admin and a player login for the
+    // same session are independent now. Used to silently keep only the
+    // "highest" role per session, which meant logging in as a player while
+    // an admin token was already cached for that session did nothing at all
+    // (the GM could never actually see what a player sees).
     const tokens = ref(loadTokens())
 
-    // Never let a freshly issued lower-privilege token (e.g. a 'user' login)
-    // replace an already-held higher-privilege one for the same session -
-    // once you're admin for a session, you stay admin until you log out of it.
     function setToken(sessionId, token) {
-        const incomingRole = decodePayload(token)?.role
-        const existingRole = getRole(sessionId)
+        const role = decodePayload(token)?.role
+        if (!role) return
 
-        if (existingRole && (ROLE_RANK[existingRole] ?? 0) > (ROLE_RANK[incomingRole] ?? 0)) {
-            return
+        tokens.value[sessionId] = { ...(tokens.value[sessionId] ?? {}), [role]: token }
+        persistTokens(tokens.value)
+    }
+
+    // Omit `role` to drop every token for this session (e.g. the session
+    // itself was deleted).
+    function clearToken(sessionId, role = null) {
+        if (role) {
+            if (tokens.value[sessionId]) {
+                const { [role]: _removed, ...rest } = tokens.value[sessionId]
+                tokens.value[sessionId] = rest
+            }
+        } else {
+            delete tokens.value[sessionId]
         }
-
-        tokens.value[sessionId] = token
         persistTokens(tokens.value)
     }
 
-    function clearToken(sessionId) {
-        delete tokens.value[sessionId]
-        persistTokens(tokens.value)
-    }
-
-    function getToken(sessionId) {
-        const token = tokens.value[sessionId]
+    function getToken(sessionId, role) {
+        const token = tokens.value[sessionId]?.[role]
         if (!token) return null
 
         const payload = decodePayload(token)
         if (!payload?.exp || payload.exp * 1000 <= Date.now()) {
-            clearToken(sessionId)
+            clearToken(sessionId, role)
             return null
         }
 
         return token
     }
 
-    function getRole(sessionId) {
-        const token = getToken(sessionId)
-        return token ? decodePayload(token)?.role ?? null : null
+    // The token to actually send for a request/route that wants `role`. An
+    // admin token still covers a 'user' request (previewing a player route
+    // with nothing but an admin login) - but only as a fallback: a real
+    // player login for this session always takes priority, so once you've
+    // logged in as a player you genuinely see what a player sees instead of
+    // silently staying on the admin token.
+    function getTokenForRole(sessionId, role) {
+        if (role === 'user') return getToken(sessionId, 'user') ?? getToken(sessionId, 'admin')
+        return getToken(sessionId, role)
     }
 
     function hasRole(sessionId, role) {
-        const actual = getRole(sessionId)
-        if (!actual) return false
-        return actual === role || actual === 'admin'
+        return !!getTokenForRole(sessionId, role)
     }
 
     return {
         setToken,
         clearToken,
         getToken,
-        getRole,
+        getTokenForRole,
         hasRole
     }
 })
