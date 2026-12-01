@@ -173,15 +173,28 @@ export function toNewFight(fight = {}) {
   }
 }
 
-// A fight's enemies entry is now just a reference to a shared Enemy document
-// plus where it stands on this particular board - the enemy's own data
-// (name/image/health/etc.) lives on that document, resolved client-side from
-// session.enemies by id, exactly like a fight participant resolves its
-// character.
+// A fight stores a FULL, independent copy of an enemy, not a reference to
+// the shared Enemy catalog - editing one only ever affects this one fight,
+// and the same catalog enemy can be added more than once as separate,
+// independently-tracked copies (own position, own health, own everything).
+// Only used when creating a brand new copy (AdminFightEditor's
+// addEnemyToFight, seeded from a catalog enemy's current data) - an
+// existing fight's own enemies pass through toNewFight raw, unchanged, so
+// their real server-assigned ids are preserved.
 export function toNewFightEnemy(entry = {}) {
   return {
-    enemy: entry.enemy ?? null,
-    position: { tileId: entry.position?.tileId ?? null }
+    id: crypto.randomUUID(),
+    name: entry.name ?? '',
+    image: entry.image ?? null,
+    notes: entry.notes ?? '',
+    characteristics: entry.characteristics ?? [],
+    health: entry.health ?? [],
+    healthVisible: entry.healthVisible ?? true,
+    effects: entry.effects ?? [],
+    perks: entry.perks ?? [],
+    entities: entry.entities ?? [],
+    position: { tileId: entry.position?.tileId ?? null },
+    statuses: entry.statuses ?? []
   }
 }
 

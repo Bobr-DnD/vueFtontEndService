@@ -124,38 +124,39 @@ function openLiveView() {
     router.push(`/admin/${sessionId}/fight/${selectedFight.value.id}/live`);
 }
 
-// Enemies - a fight now just references shared Enemy documents (managed on
-// their own editor page) plus where each stands on this board; this is a
-// picker, not an editor.
-
-function enemyName(enemyId) {
-    return sessionStore.session.enemies.find(e => e.id === enemyId)?.name ?? '?';
-}
-
-const inFightEnemyIds = computed(() => new Set(selectedFight.value.enemies.map(e => e.enemy)));
+// Enemies - adding one copies the catalog enemy's current data straight
+// into the fight as an independent entry (own position, own health, own
+// everything from then on) - editing it here never touches the catalog, and
+// the same catalog enemy can be added repeatedly, each a separate copy, not
+// a single stacked/shared instance.
 
 const filteredAvailableEnemies = computed(() => {
     const query = enemySearch.value.trim().toLowerCase();
     return (sessionStore.session.enemies ?? [])
-        .filter(e => !inFightEnemyIds.value.has(e.id))
         .filter(e => !query || e.name?.toLowerCase().includes(query));
 });
 
 function addEnemyToFight(enemyId) {
+    const template = sessionStore.session.enemies.find(e => e.id === enemyId);
+    if (!template) return;
+
     // Without an initial tileId the token has nowhere to render (BattleMap
     // hides any token with no position) - defaulting to the overlay's center
     // tile, same as a character gets on first joining the fight, means a
     // freshly-added enemy is immediately visible and can just be dragged
     // from there instead of being invisible until someone first "moves" it.
-    const entry = toNewFightEnemy({ enemy: enemyId, position: { tileId: getCenterTileId(selectedFight.value.overlay) } });
+    const entry = toNewFightEnemy({
+        ...toRaw(template),
+        position: { tileId: getCenterTileId(selectedFight.value.overlay) }
+    });
     selectedFight.value.enemies.push(entry);
     markDirty('enemies');
 }
 
-function removeEnemyFromFight(enemyId) {
+function removeEnemyFromFight(entryId) {
     const confirmRemove = confirm('Прибрати ворога з бою?');
     if (!confirmRemove) return;
-    selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.enemy !== enemyId);
+    selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.id !== entryId);
     markDirty('enemies');
 }
 </script>
@@ -271,8 +272,8 @@ function removeEnemyFromFight(enemyId) {
                      to the same aspect ratio keeps the preview honest. -->
                     <div class="max-w-3xl mx-auto aspect-video">
                         <BattleMap :fight="selectedFight" :characters="sessionStore.session.characters"
-                            :enemies="sessionStore.session.enemies"
-                            :fightStatuses="sessionStore.session.fightStatuses" :canMoveToken="() => false" />
+                            :fightStatuses="sessionStore.session.fightStatuses" :canMoveToken="() => false"
+                            :movementEnabled="true" />
                     </div>
                 </div>
             </section>
@@ -284,10 +285,10 @@ function removeEnemyFromFight(enemyId) {
                 </div>
 
                 <div class="grid grid-cols-1 gap-2">
-                    <div v-for="entry in selectedFight.enemies" :key="entry.enemy"
+                    <div v-for="entry in selectedFight.enemies" :key="entry.id"
                         class="flex items-center justify-between gap-2 rounded-xl border-2 border-brand-subtle p-3">
-                        <span class="text-lg font-semibold">{{ enemyName(entry.enemy) }}</span>
-                        <DeleteButton class="bg-brand-accent" @click="removeEnemyFromFight(entry.enemy)" />
+                        <span class="text-lg font-semibold">{{ entry.name }}</span>
+                        <DeleteButton class="bg-brand-accent" @click="removeEnemyFromFight(entry.id)" />
                     </div>
                     <Header1 v-if="!selectedFight.enemies.length" class="text-brand-faint text-center"
                         label="Ще немає ворогів у бою" />

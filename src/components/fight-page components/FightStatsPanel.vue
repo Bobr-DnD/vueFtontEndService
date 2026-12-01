@@ -115,11 +115,11 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
 
                         <div class="text-xs text-brand-faint mt-2">Предмети:</div>
                         <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                            <div v-for="e in selectedEnemy.entities" :key="e.id"
+                            <div v-for="id in selectedEnemy.entities" :key="id"
                                 class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                                <div class="font-semibold truncate">{{ e.name }}</div>
-                                <div v-if="e.description" class="text-brand-faint line-clamp-2">{{ e.description }}
-                                </div>
+                                <div class="font-semibold truncate">{{ entityOf(id)?.name ?? '?' }}</div>
+                                <div v-if="entityOf(id)?.description" class="text-brand-faint line-clamp-2">{{
+                                    entityOf(id).description }}</div>
                             </div>
                             <div v-if="!selectedEnemy.entities?.length" class="text-xs text-brand-faint shrink-0">—
                             </div>
@@ -127,11 +127,11 @@ const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id
 
                         <div class="text-xs text-brand-faint mt-1">Перки:</div>
                         <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                            <div v-for="p in selectedEnemy.perks" :key="p.id"
+                            <div v-for="id in selectedEnemy.perks" :key="id"
                                 class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                                <div class="font-semibold truncate">{{ p.name }}</div>
-                                <div v-if="p.description" class="text-brand-faint line-clamp-2">{{ p.description }}
-                                </div>
+                                <div class="font-semibold truncate">{{ perkOf(id)?.name ?? '?' }}</div>
+                                <div v-if="perkOf(id)?.description" class="text-brand-faint line-clamp-2">{{
+                                    perkOf(id).description }}</div>
                             </div>
                             <div v-if="!selectedEnemy.perks?.length" class="text-xs text-brand-faint shrink-0">—</div>
                         </div>

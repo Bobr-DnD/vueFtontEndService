@@ -94,23 +94,13 @@ function onCharacterUpdateDataNotify(character) {
     if (idx !== -1) sessionStore.session.characters[idx] = character
 }
 
-// Enemies have no "owning player" the way a character does - every edit
-// (health changes from here, or anything from the enemy editor page) is
-// broadcast room-wide, so this just patches whichever entry matches by id.
-function onEnemyUpdateDataNotify(enemy) {
-    const idx = sessionStore.session.enemies.findIndex(e => e.id === enemy.id)
-    if (idx !== -1) sessionStore.session.enemies[idx] = enemy
-}
-
 onMounted(() => {
     socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
-    socket.on('enemy:updateDataNotify', onEnemyUpdateDataNotify)
     connectThenJoin()
 })
 
 onBeforeUnmount(() => {
     socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
-    socket.off('enemy:updateDataNotify', onEnemyUpdateDataNotify)
     fightStore.leaveFight()
     if (characterId.value) socket.emit('session:disconnectCharacter', sessionId.value)
 })
@@ -129,13 +119,11 @@ const myCharacter = computed(() => {
     return sessionStore.session.characters.find(c => c.id === characterId.value) ?? null
 })
 
-// An enemy's own data (name/image/health/stats/perks/notes) lives on its own
-// shared document now, not embedded in the fight - fight.enemies only has
-// {enemy: id, position}, so the full detail is resolved the same way a
-// participant's character is: by id, from the session's own enemies list.
+// An enemy is a full, independent copy embedded directly on the fight - the
+// full detail is just that entry itself, not something resolved elsewhere.
 const selectedEnemy = computed(() => {
     if (!fight.value) return null
-    return sessionStore.session.enemies.find(e => e.id === selectedEnemyId.value) ?? null
+    return fight.value.enemies.find(e => e.id === selectedEnemyId.value) ?? null
 })
 
 // Admin can reposition anything on the board; a player can only reposition
@@ -171,19 +159,19 @@ function onSetStatus(targetType, targetId, statusName, delta) {
     fightStore.setStatus(sessionId.value, fight.value.id, targetType, targetId, statusName, delta)
 }
 
-// An enemy's health lives on its own document now, not on the fight - this
-// goes through the same enemy:updateData path the enemy editor page uses,
-// not fightStore.adminUpdate (which only ever touches the fight doc itself).
+// An enemy's health lives on this fight's own embedded copy - replace the
+// whole /enemies array (same pattern as every other admin-only fight edit),
+// editing just the one entry so it never touches the shared Enemy catalog
+// or any other fight.
 function onUpdateEnemyHealth({ healthId, value }) {
-    if (!selectedEnemy.value) return
+    if (!selectedEnemy.value || !fight.value) return
 
-    const health = selectedEnemy.value.health.map(h => h.id === healthId ? { ...h, value } : h)
-
-    socket.emit('enemy:updateData', {
-        id: selectedEnemy.value.id,
-        ops: [{ op: 'replace', path: '/health', value: health }],
-        message: null
+    const enemies = fight.value.enemies.map(e => e.id !== selectedEnemy.value.id ? e : {
+        ...e,
+        health: e.health.map(h => h.id === healthId ? { ...h, value } : h)
     })
+
+    fightStore.adminUpdate(sessionId.value, fight.value.id, [{ op: 'replace', path: '/enemies', value: enemies }])
 }
 
 // A character's health lives on the Character document, not the Fight
@@ -226,10 +214,9 @@ function goBack() {
                     <div class="flex-1 min-w-0 flex flex-col gap-2">
                         <div class="flex-1 min-h-0">
                             <BattleMap :fight="fight" :characters="sessionStore.session.characters"
-                                :enemies="sessionStore.session.enemies"
                                 :fightStatuses="sessionStore.session.fightStatuses" :pickedToken="pickedToken"
-                                :canMoveToken="canMoveToken" :myCharacterId="characterId" @pick-token="onPickToken"
-                                @move-to-tile="onMoveToTile" />
+                                :canMoveToken="canMoveToken" :movementEnabled="moveModeActive"
+                                :myCharacterId="characterId" @pick-token="onPickToken" @move-to-tile="onMoveToTile" />
                         </div>
 
                         <div class="h-56 shrink-0">
@@ -243,7 +230,6 @@ function goBack() {
                     <div class="w-64 shrink-0 flex flex-col gap-2">
                         <div class="flex-1 min-h-0">
                             <EnemyBar :enemies="fight.enemies" :participants="fight.participants"
-                                :allEnemies="sessionStore.session.enemies"
                                 :allCharacters="sessionStore.session.characters"
                                 :fightStatuses="sessionStore.session.fightStatuses" :myCharacterId="characterId"
                                 :isAdmin="isGM" :selectedEnemyId="selectedEnemyId" @select="selectedEnemyId = $event"

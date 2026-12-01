@@ -6,10 +6,10 @@ import { returnIcon } from '@utils/icons'
 const props = defineProps({
     fight: { type: Object, required: true },
     characters: { type: Array, default: () => [] },
-    enemies: { type: Array, default: () => [] }, // sessionStore.session.enemies, to resolve name/image for fight.enemies entries
     fightStatuses: { type: Array, default: () => [] }, // sessionStore.session.fightStatuses catalog, to resolve a token's status icon
     pickedToken: { type: Object, default: null }, // { type: 'character'|'enemy', id }
     canMoveToken: { type: Function, default: () => false }, // (token) => boolean
+    movementEnabled: { type: Boolean, default: false }, // only show the per-tile movement-point dots while movement mode is on
     selectedTileId: { type: String, default: null }, // externally-selected tile (e.g. admin preview) to highlight, independent of hover
     myCharacterId: { type: String, default: null } // the viewer's own character (player mode only) - drawn with a distinct ring so it's unmistakable in a cluster
 })
@@ -80,17 +80,14 @@ const characterTokens = computed(() => (props.fight.participants ?? []).map(p =>
     }
 }))
 
-const enemyTokens = computed(() => (props.fight.enemies ?? []).map(e => {
-    const enemy = props.enemies.find(en => en.id === e.enemy)
-    return {
-        type: 'enemy',
-        id: e.enemy,
-        name: enemy?.name ?? '?',
-        image: enemy?.image ?? null,
-        position: e.position,
-        statuses: e.statuses
-    }
-}))
+const enemyTokens = computed(() => (props.fight.enemies ?? []).map(e => ({
+    type: 'enemy',
+    id: e.id,
+    name: e.name ?? '?',
+    image: e.image ?? null,
+    position: e.position,
+    statuses: e.statuses
+})))
 
 // Statuses stack - group into one badge per distinct name with a count,
 // icon + "xN" only (no name text, just a title tooltip).
@@ -281,7 +278,7 @@ const radialSpokes = computed(() => {
                     width: `${gridSize.w}%`,
                     height: `${gridSize.h}%`
                 }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id" @mouseleave="hoveredTileId = null">
-                    <span class="battle-tile__dot" />
+                    <span v-if="movementEnabled" class="battle-tile__dot" />
                 </div>
             </template>
 
@@ -292,7 +289,7 @@ const radialSpokes = computed(() => {
                         top: `${tilePosition(tile.id).y}%`
                     }" @click="onTileClick(tile)" @mouseenter="hoveredTileId = tile.id"
                     @mouseleave="hoveredTileId = null">
-                    <span class="battle-tile__dot" />
+                    <span v-if="movementEnabled" class="battle-tile__dot" />
                 </div>
             </template>
 
