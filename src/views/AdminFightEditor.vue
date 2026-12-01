@@ -295,7 +295,7 @@ function removeEnemyFromFight(entryId) {
                 <Header2 label="Додати ворога до бою" />
                 <SearchInputBlack v-model:searchQuery="enemySearch" />
 
-                <div class="grid grid-cols-2 gap-2">
+                <div class="flex gap-2">
                     <div v-for="enemy in filteredAvailableEnemies" :key="enemy.id" @click="addEnemyToFight(enemy.id)"
                         class="flex items-center gap-2 rounded-xl border-2 border-brand-subtle p-2 md:hover:cursor-pointer md:hover:border-brand-accent-hover">
                         <img v-if="enemy.image" :src="enemy.image" :alt="enemy.name"
