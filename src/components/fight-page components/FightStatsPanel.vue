@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import ProgressiveBar from '@/components/reusable/ProgressiveBar.vue'
 
 const props = defineProps({
@@ -60,6 +60,16 @@ function toggleLoadout(id) {
 }
 
 const selectedLoadout = computed(() => props.character?.loadouts?.find(l => l.id === selectedLoadoutId.value) ?? null)
+
+// A character with at least one profile should show its detail right away
+// instead of requiring an extra click - only fires on an actual character
+// identity change (mount, or whichever character this instance is bound to),
+// not on every unrelated field update, and never overrides a selection
+// that's already been made.
+watch(() => props.character?.id, () => {
+    if (selectedLoadoutId.value) return
+    selectedLoadoutId.value = props.character?.loadouts?.[0]?.id ?? null
+}, { immediate: true })
 </script>
 
 <template>

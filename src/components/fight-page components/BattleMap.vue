@@ -11,7 +11,8 @@ const props = defineProps({
     canMoveToken: { type: Function, default: () => false }, // (token) => boolean
     movementEnabled: { type: Boolean, default: false }, // only show the per-tile movement-point dots while movement mode is on
     selectedTileId: { type: String, default: null }, // externally-selected tile (e.g. admin preview) to highlight, independent of hover
-    myCharacterId: { type: String, default: null } // the viewer's own character (player mode only) - drawn with a distinct ring so it's unmistakable in a cluster
+    myCharacterId: { type: String, default: null }, // the viewer's own character (player mode only) - drawn with a distinct ring so it's unmistakable in a cluster
+    selectedEnemyId: { type: String, default: null } // the enemy currently picked in EnemyBar to view stats - a different ring color than "picked to move", so it's never mistaken for that
 })
 
 const emit = defineEmits(['pick-token', 'move-to-tile', 'tile-click'])
@@ -300,7 +301,8 @@ const radialSpokes = computed(() => {
                 <div class="battle-token" :class="[
                     token.type === 'enemy' ? 'battle-token--enemy' : 'battle-token--character',
                     pickedToken?.type === token.type && pickedToken?.id === token.id && 'battle-token--picked',
-                    isMine(token) && 'battle-token--mine'
+                    isMine(token) && 'battle-token--mine',
+                    token.type === 'enemy' && token.id === selectedEnemyId && 'battle-token--selected'
                 ]">
                     <img v-if="token.image" :src="token.image" :alt="token.name" draggable="false"
                         class="w-full h-full object-cover rounded-full pointer-events-none" />
@@ -421,6 +423,17 @@ const radialSpokes = computed(() => {
 
 .battle-token--mine.battle-token--picked {
     box-shadow: 0 0 0 3px #FABC3F, 0 0 0 6px rgb(var(--brand-accent-hover));
+}
+
+/* The enemy currently selected in EnemyBar to view its stats - deliberately
+   a different color than --picked (movement), so it's never mistaken for
+   "ready to move" when it's actually just being looked at. */
+.battle-token--selected {
+    box-shadow: 0 0 0 3px #3B82F6;
+}
+
+.battle-token--selected.battle-token--picked {
+    box-shadow: 0 0 0 3px #3B82F6, 0 0 0 6px rgb(var(--brand-accent-hover));
 }
 
 .battle-token__statuses {

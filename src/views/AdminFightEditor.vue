@@ -157,6 +157,15 @@ function removeEnemyFromFight(entryId) {
     selectedFight.value.enemies = selectedFight.value.enemies.filter(e => e.id !== entryId);
     markDirty('enemies');
 }
+
+// Multiple independent copies of the same catalog enemy can sit in one
+// fight now - this is just a disambiguating badge ("Goblin #1", "Goblin
+// #2") for telling them apart, only shown once there's actually more than
+// one with the same name.
+function enemyNumber(entries, entry) {
+    const sameName = entries.filter(e => e.name === entry.name);
+    return sameName.length > 1 ? sameName.indexOf(entry) + 1 : null;
+}
 </script>
 
 <template>
@@ -285,7 +294,19 @@ function removeEnemyFromFight(entryId) {
                 <div class="grid grid-cols-1 gap-2">
                     <div v-for="entry in selectedFight.enemies" :key="entry.id"
                         class="flex items-center justify-between gap-2 rounded-xl border-2 border-brand-subtle p-3">
-                        <span class="text-lg font-semibold">{{ entry.name }}</span>
+                        <div>
+                            <div class="text-lg font-semibold">
+                                {{ entry.name }}
+                                <span v-if="enemyNumber(selectedFight.enemies, entry)"
+                                    class="text-sm text-brand-faint">#{{ enemyNumber(selectedFight.enemies, entry)
+                                    }}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-x-3 text-xs text-brand-faint">
+                                <span v-for="h in entry.health" :key="h.id">{{ h.name }}: {{ h.value }}/{{ h.max
+                                    }}</span>
+                                <span v-if="!entry.health?.length">Немає полів здоров'я</span>
+                            </div>
+                        </div>
                         <DeleteButton class="bg-brand-accent" @click="removeEnemyFromFight(entry.id)" />
                     </div>
                     <Header1 v-if="!selectedFight.enemies.length" class="text-brand-faint text-center"
