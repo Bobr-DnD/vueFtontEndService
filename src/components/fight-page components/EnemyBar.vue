@@ -78,6 +78,15 @@ function healthColor(h) {
 function characterOf(participant) {
     return props.allCharacters.find(c => c.id === participant.character)
 }
+
+// Multiple independent copies of the same catalog enemy can sit in one
+// fight now - this is just a disambiguating badge ("#1", "#2") for telling
+// them apart, only shown once there's actually more than one with the same
+// name.
+function enemyNumber(entry) {
+    const sameName = props.enemies.filter(e => e.name === entry.name)
+    return sameName.length > 1 ? sameName.indexOf(entry) + 1 : null
+}
 </script>
 
 <template>
@@ -111,7 +120,11 @@ function characterOf(participant) {
                     <div class="flex items-center gap-2 mb-1 shrink-0">
                         <img v-if="entry.image" :src="entry.image" :alt="entry.name"
                             class="w-8 h-8 rounded-full object-cover" />
-                        <span class="font-semibold truncate">{{ entry.name ?? '?' }}</span>
+                        <div class="min-w-0 leading-tight">
+                            <div class="font-semibold truncate">{{ entry.name ?? '?' }}</div>
+                            <div v-if="enemyNumber(entry)" class="text-xs text-brand-faint">#{{ enemyNumber(entry)
+                                }}</div>
+                        </div>
                     </div>
 
                     <div class="flex items-center flex-wrap gap-1 shrink-0 mb-1" @click.stop>

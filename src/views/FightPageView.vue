@@ -127,28 +127,41 @@ const selectedEnemy = computed(() => {
 })
 
 // Admin can reposition anything on the board; a player can only reposition
-// their own connected character token - and only while movement mode is on.
+// their own connected character token. Eligibility no longer depends on
+// movement mode being on first - clicking an eligible token picks it (and
+// turns movement mode on as a side effect) in one step.
 function canMoveToken(token) {
-    if (!moveModeActive.value) return false
     if (isGM.value) return true
     return token.type === 'character' && token.id === characterId.value
 }
 
+// Manual on/off, kept for cancelling an in-progress pick (or just previewing
+// the movement-point dots) without having to click the token again.
 function toggleMoveMode() {
     moveModeActive.value = !moveModeActive.value
     if (!moveModeActive.value) pickedToken.value = null
 }
 
+// Clicking an eligible token either picks it (arming movement mode) or, if
+// it's already picked, cancels the pick (disarming it again) - the button
+// above just mirrors/can force this same state, it's not a prerequisite.
 function onPickToken(token) {
-    pickedToken.value = (pickedToken.value?.type === token.type && pickedToken.value?.id === token.id)
-        ? null
-        : token
+    const isSamePick = pickedToken.value?.type === token.type && pickedToken.value?.id === token.id
+
+    if (isSamePick) {
+        pickedToken.value = null
+        moveModeActive.value = false
+    } else {
+        pickedToken.value = token
+        moveModeActive.value = true
+    }
 }
 
 function onMoveToTile(tileId) {
     if (!pickedToken.value || !fight.value) return
     fightStore.move(sessionId.value, fight.value.id, pickedToken.value.type, pickedToken.value.id, tileId)
     pickedToken.value = null
+    moveModeActive.value = false
 }
 
 // Same targeting rule as moving a token - admin can adjust it on anyone, a
@@ -216,7 +229,8 @@ function goBack() {
                             <BattleMap :fight="fight" :characters="sessionStore.session.characters"
                                 :fightStatuses="sessionStore.session.fightStatuses" :pickedToken="pickedToken"
                                 :canMoveToken="canMoveToken" :movementEnabled="moveModeActive"
-                                :myCharacterId="characterId" @pick-token="onPickToken" @move-to-tile="onMoveToTile" />
+                                :myCharacterId="characterId" :selectedEnemyId="selectedEnemyId"
+                                @pick-token="onPickToken" @move-to-tile="onMoveToTile" />
                         </div>
 
                         <div class="h-56 shrink-0">
