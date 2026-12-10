@@ -7,6 +7,7 @@ import { socket, reconnectCount } from '@ws/webSocket'
 import { notify } from '@utils/notification'
 import { useSessionStore } from '@/stores/sessionStore'
 import { useFightStore } from '@/stores/fightStore'
+import { useGameStore } from '@/stores/gameStore'
 
 import DesktopOnlyGate from '@/components/reusable/DesktopOnlyGate.vue'
 import BattleMap from '@/components/fight-page components/BattleMap.vue'
@@ -14,6 +15,7 @@ import EnemyBar from '@/components/fight-page components/EnemyBar.vue'
 import FightStatsPanel from '@/components/fight-page components/FightStatsPanel.vue'
 import DiceRollerModal from '@/components/character-page components/DiceRollerModal.vue'
 import DiceLoader from '@/components/reusable/Loaders/DiceLoader.vue'
+import BackendOffline from '@/components/reusable/BackendOffline.vue'
 
 // Mode is derived from the route: a characterId param means this is the
 // player's own view (bound to that one character); its absence means this
@@ -27,6 +29,7 @@ const isGM = computed(() => !characterId.value)
 
 const sessionStore = useSessionStore()
 const fightStore = useFightStore()
+const gameStore = useGameStore()
 
 const pickedToken = ref(null)
 const selectedEnemyId = ref(null)
@@ -82,25 +85,14 @@ function connectThenJoin(attempt = 0) {
     })
 }
 
-// character:updateData (used below for self health edits) only notifies the
-// owning character's own socket via a plain character:updateDataNotify, not
-// the shared session - sessionStore only refreshes on session:updateDataNotify
-// (the admin-facing event), so without this, editing your own health here
-// would persist server-side but silently never show the new value until an
-// unrelated full session refresh happened to occur.
-function onCharacterUpdateDataNotify(character) {
-    if (!characterId.value || character?.id !== characterId.value) return
-    const idx = sessionStore.session.characters.findIndex(c => c.id === character.id)
-    if (idx !== -1) sessionStore.session.characters[idx] = character
-}
-
+// sessionStore itself now keeps session.characters in sync with every
+// character:updateDataNotify (self health/XP edits made here included), so
+// this view doesn't need its own copy of that sync anymore.
 onMounted(() => {
-    socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
     connectThenJoin()
 })
 
 onBeforeUnmount(() => {
-    socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
     fightStore.leaveFight()
     if (characterId.value) socket.emit('session:disconnectCharacter', sessionId.value)
 })
@@ -145,15 +137,33 @@ function toggleMoveMode() {
 // Clicking an eligible token either picks it (arming movement mode) or, if
 // it's already picked, cancels the pick (disarming it again) - the button
 // above just mirrors/can force this same state, it's not a prerequisite.
+// Picking an enemy also selects it in EnemyBar/FightStatsPanel (admin's stats
+// panel only ever shows an enemy, never a character) - so picking a character
+// instead just clears that selection, and re-clicking the already-picked
+// enemy deselects it from the stats panel too, not just movement.
 function onPickToken(token) {
     const isSamePick = pickedToken.value?.type === token.type && pickedToken.value?.id === token.id
 
     if (isSamePick) {
         pickedToken.value = null
         moveModeActive.value = false
+        if (token.type === 'enemy') selectedEnemyId.value = null
     } else {
         pickedToken.value = token
         moveModeActive.value = true
+        selectedEnemyId.value = token.type === 'enemy' ? token.id : null
+    }
+}
+
+// EnemyBar's own card click toggles selection the same way the map pick
+// does (clicking the already-selected one clears it) - mirrored here so
+// deselecting from the panel also cancels an in-progress move on that same
+// enemy, instead of leaving it armed with no visible selection anymore.
+function onSelectEnemy(id) {
+    selectedEnemyId.value = id
+    if (!id && pickedToken.value?.type === 'enemy') {
+        pickedToken.value = null
+        moveModeActive.value = false
     }
 }
 
@@ -187,6 +197,56 @@ function onUpdateEnemyHealth({ healthId, value }) {
     fightStore.adminUpdate(sessionId.value, fight.value.id, [{ op: 'replace', path: '/enemies', value: enemies }])
 }
 
+// Admin-only, mid-fight removal - same /enemies replace as every other
+// admin-only fight edit above. Clears any selection/pick pointing at the
+// enemy being removed so the stats panel doesn't keep showing a deleted entry.
+function onDeleteEnemy() {
+    if (!selectedEnemy.value || !fight.value) return
+
+    const deletedId = selectedEnemy.value.id
+    const enemies = fight.value.enemies.filter(e => e.id !== deletedId)
+
+    fightStore.adminUpdate(sessionId.value, fight.value.id, [{ op: 'replace', path: '/enemies', value: enemies }])
+
+    selectedEnemyId.value = null
+    if (pickedToken.value?.type === 'enemy' && pickedToken.value?.id === deletedId) {
+        pickedToken.value = null
+        moveModeActive.value = false
+    }
+}
+
+// Shared ack+timeout safety net for the two direct character:updateData
+// writes below (self health edits, self experience gain) - this view has no
+// debounced pendingFields queue like CharacterPageView, so each write goes
+// straight to the server and needs its own failure/timeout signal.
+// `onSettled` (optional) fires once, on either outcome - used by
+// onGainExperience to clear its own in-flight guard.
+function emitCharacterUpdate(ops, onSettled) {
+    if (!myCharacter.value) return
+
+    let settled = false
+    const timeoutId = setTimeout(() => {
+        if (settled) return
+        settled = true
+        notify({ message: 'Сервер не відповідає. Спробуйте ще раз.', type: 'error' })
+        onSettled?.()
+    }, 8000)
+
+    socket.emit('character:updateData', {
+        id: myCharacter.value.id,
+        ops,
+        message: null
+    }, (ack) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeoutId)
+        if (ack?.ok === false) {
+            notify({ message: 'Не вдалося зберегти зміни. Спробуйте ще раз.', type: 'error' })
+        }
+        onSettled?.()
+    })
+}
+
 // A character's health lives on the Character document, not the Fight
 // document - this goes through the same character:updateData path the
 // regular character page uses, completely separate from fightStore.adminUpdate.
@@ -197,11 +257,35 @@ function onUpdateCharacterHealth({ healthId, value }) {
         ? { ...h, value: Math.max(h.min ?? 0, Math.min(h.max, value)) }
         : h)
 
-    socket.emit('character:updateData', {
-        id: myCharacter.value.id,
-        ops: [{ op: 'replace', path: '/health', value: health }],
-        message: null
-    })
+    emitCharacterUpdate([{ op: 'replace', path: '/health', value: health }])
+}
+
+// Same level-up rule as CharacterPageView's own addExperience - duplicated
+// rather than imported since that one is wired into its own pendingFields
+// debounce queue, which this view intentionally doesn't have.
+// experienceUpdating guards against a fast double-click: without it, each
+// click recomputes "+1" from whatever sessionStore.session.characters
+// currently holds, which doesn't reflect the first click's write until its
+// own round trip completes - two clicks before that would both send the
+// same value, silently losing one of them.
+const experienceUpdating = ref(false)
+
+function onGainExperience() {
+    if (!myCharacter.value || experienceUpdating.value) return
+
+    const experience = myCharacter.value.experience + 1
+    const ops = [{ op: 'replace', path: '/experience', value: experience }]
+
+    if (experience >= myCharacter.value.experienceToLevelUp) {
+        ops[0].value = 0
+        ops.push(
+            { op: 'replace', path: '/perkPoints', value: myCharacter.value.perkPoints + 1 },
+            { op: 'replace', path: '/level', value: myCharacter.value.level + 1 }
+        )
+    }
+
+    experienceUpdating.value = true
+    emitCharacterUpdate(ops, () => { experienceUpdating.value = false })
 }
 
 function goBack() {
@@ -236,8 +320,9 @@ function goBack() {
                         <div class="h-56 shrink-0">
                             <FightStatsPanel :isAdmin="isGM" :selectedEnemy="selectedEnemy" :character="myCharacter"
                                 :perks="sessionStore.session.perks" :entities="sessionStore.session.entities"
-                                @update-enemy-health="onUpdateEnemyHealth"
-                                @update-character-health="onUpdateCharacterHealth" />
+                                :experienceUpdating="experienceUpdating" @update-enemy-health="onUpdateEnemyHealth"
+                                @update-character-health="onUpdateCharacterHealth"
+                                @gain-experience="onGainExperience" @delete-enemy="onDeleteEnemy" />
                         </div>
                     </div>
 
@@ -246,7 +331,7 @@ function goBack() {
                             <EnemyBar :enemies="fight.enemies" :participants="fight.participants"
                                 :allCharacters="sessionStore.session.characters"
                                 :fightStatuses="sessionStore.session.fightStatuses" :myCharacterId="characterId"
-                                :isAdmin="isGM" :selectedEnemyId="selectedEnemyId" @select="selectedEnemyId = $event"
+                                :isAdmin="isGM" :selectedEnemyId="selectedEnemyId" @select="onSelectEnemy"
                                 @set-status="onSetStatus">
                                 <template #actions>
                                     <button @click="goBack"
@@ -277,6 +362,25 @@ function goBack() {
             </template>
 
             <DiceRollerModal v-if="!diceModalHidden" @close="diceModalHidden = true" />
+
+            <Transition name="offline-fade">
+                <div v-if="gameStore.isBackendOffline"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-brand-base/50">
+                    <BackendOffline class="w-[90vw] lg:w-[650px]" />
+                </div>
+            </Transition>
         </div>
     </DesktopOnlyGate>
 </template>
+
+<style scoped>
+.offline-fade-enter-active,
+.offline-fade-leave-active {
+    transition: opacity 0.2s ease;
+}
+
+.offline-fade-enter-from,
+.offline-fade-leave-to {
+    opacity: 0;
+}
+</style>

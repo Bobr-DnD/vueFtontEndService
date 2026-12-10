@@ -404,6 +404,11 @@ const radialSpokes = computed(() => {
 .battle-token--enemy {
     background: rgb(var(--brand-accent));
     color: #F2E9E4;
+    /* Persistent, independent of hover/picked/selected state (those only set
+       box-shadow, never outline) - a baseline marker so an enemy token is
+       easy to spot on the board even when nothing else about it is active. */
+    outline: 2px solid #8E1616;
+    outline-offset: 1px;
 }
 
 .battle-token-wrapper--movable {
