@@ -104,18 +104,13 @@ function enemyNumber(entry) {
 
         </div>
 
-        <!-- Enemies are admin-selectable (drives the stats panel below);
-             characters are informational only, no click handler.
-             Fixed card height + internally-scrolling health list: without
-             this, a card's height depended on how many health fields that
-             particular enemy/character happens to have, making the list
-             jump around as you scroll between fights. -->
         <div class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto styled-scroll pr-1">
 
             <template v-if="showEnemies">
-                <div v-for="entry in enemies" :key="entry.id" @click="isAdmin && emit('select', entry.id)"
+                <div v-for="entry in enemies" :key="entry.id"
+                    @click="isAdmin && emit('select', selectedEnemyId === entry.id ? null : entry.id)"
                     :class="[selectedEnemyId === entry.id ? 'border-brand-accent-hover' : 'border-brand-surface', isAdmin && 'md:hover:cursor-pointer']"
-                    class="shrink-0 w-full h-28 p-2 rounded-xl border-2 bg-brand-surface text-brand-text flex flex-col">
+                    class="shrink-0 w-full h-fit p-2 rounded-xl border-2 bg-brand-surface text-brand-text flex flex-col">
 
                     <div class="flex items-center gap-2 mb-1 shrink-0">
                         <img v-if="entry.image" :src="entry.image" :alt="entry.name"
@@ -143,7 +138,7 @@ function enemyNumber(entry) {
                         </select>
                     </div>
 
-                    <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
+                    <div class="flex-1 min-h-0 overflow-y-auto styled-scroll space-y-1 pr-1">
                         <div v-for="h in entry.health ?? []" :key="h.id" class="text-xs">
                             <div class="flex justify-between"><span>{{ h.name }}</span><span>{{ h.value }}/{{ h.max
                                     }}</span></div>
@@ -183,7 +178,7 @@ function enemyNumber(entry) {
                         </select>
                     </div>
 
-                    <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
+                    <div class="flex-1 min-h-0 overflow-y-auto styled-scroll space-y-1 pr-1">
                         <div v-for="h in characterOf(participant)?.health ?? []" :key="h.id" class="text-xs">
                             <div class="flex justify-between"><span>{{ h.name }}</span><span>{{ h.value }}/{{ h.max
                                     }}</span></div>

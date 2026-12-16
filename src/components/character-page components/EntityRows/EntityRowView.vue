@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onBeforeUnmount } from 'vue';
 import VerticalNumberPicker from '@/components/reusable/VerticalNumberPicker.vue';
+import AddButton from '@/components/reusable/Buttons/AddButton.vue';
+import RemoveButton from '@/components/reusable/Buttons/RemoveButton.vue';
 import { ChevronDownIcon } from '@heroicons/vue/24/solid';
 import { checkArrayFieldExisting, checkObjectFieldExisting } from '@utils/entityHelper';
 
@@ -148,8 +150,19 @@ onBeforeUnmount(() => {
 
                         </div>
 
-                        <VerticalNumberPicker :max-num="15" :min-num="-props.entity.count" :price="props.entity.price"
-                            v-model:model-value="valueToChange" @release="handleRelease" />
+                        <!-- Phone: drag/wheel gesture picker, batches a delta and confirms on
+                             release - built for touch, so it only renders below md. -->
+                        <VerticalNumberPicker class="md:hidden" :max-num="15" :min-num="-props.entity.count"
+                            :price="props.entity.price" v-model:model-value="valueToChange"
+                            @release="handleRelease" />
+
+                        <!-- PC: no drag gesture to rely on, so a plain immediate +1/-1 per
+                             click instead - handleRelease is the same apply+hint path either
+                             way, just invoked directly instead of after a drag release. -->
+                        <div class="hidden md:flex items-center justify-center gap-3 p-3 bg-brand-surface rounded-2xl">
+                            <RemoveButton :disabled="!props.entity.count" @click="handleRelease(-1)" />
+                            <AddButton @click="handleRelease(1)" />
+                        </div>
 
                     </div>
 

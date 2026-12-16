@@ -97,6 +97,7 @@ export const useSessionStore = defineStore('session', () => {
         socket.emit('session:leave', sessionId)
         socket.off('session:updateDataNotify', onSessionUpdateDataNotify)
         socket.off('session:update', onSessionUpdate)
+        socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
         socket.off('error', onSocketError)
         socket.off('disconnect', onSocketDisconnect)
         session.value = null
@@ -139,8 +140,23 @@ export const useSessionStore = defineStore('session', () => {
         charactersOnlineIds.value = []
     }
 
+    // character:updateDataNotify only ever reaches the character's own owning
+    // socket and (separately) admin sockets via session:updateDataNotify - a
+    // player's own session.characters cache had nothing keeping it in sync
+    // with their own edits unless FightPageView happened to be mounted at the
+    // time (it has its own copy of this same sync, scoped to its lifecycle).
+    // Owning it here instead means every character edit - from CharacterPageView,
+    // FightPageView, or anywhere else - keeps this shared cache fresh regardless
+    // of which view is open, so switching views never shows (or re-saves) stale data.
+    function onCharacterUpdateDataNotify(character) {
+        if (!session.value) return
+        const idx = session.value.characters.findIndex(c => c.id === character.id)
+        if (idx !== -1) session.value.characters[idx] = character
+    }
+
     socket.on('session:updateDataNotify', onSessionUpdateDataNotify)
     socket.on('session:update', onSessionUpdate)
+    socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
     socket.on('error', onSocketError)
     socket.on('disconnect', onSocketDisconnect)
 

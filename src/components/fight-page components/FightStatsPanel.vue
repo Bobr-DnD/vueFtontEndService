@@ -1,16 +1,19 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import ProgressiveBar from '@/components/reusable/ProgressiveBar.vue'
+import DeleteButton from '@/components/reusable/Buttons/DeleteButton.vue'
+import InventoryCard from '@/components/fight-page components/InventoryCard.vue'
 
 const props = defineProps({
     isAdmin: { type: Boolean, default: false },
     selectedEnemy: { type: Object, default: null }, // GM mode: the enemy picked in the top bar
     character: { type: Object, default: null },      // player mode: their own character
     perks: { type: Array, default: () => [] },        // session.perks catalog, to resolve enemy.perks / loadout perksIds
-    entities: { type: Array, default: () => [] }      // session.entities catalog, to resolve enemy.entities / loadout itemsIds
+    entities: { type: Array, default: () => [] },     // session.entities catalog, to resolve enemy.entities / loadout itemsIds
+    experienceUpdating: { type: Boolean, default: false } // disables the gain-experience button while a prior click is still in flight
 })
 
-const emit = defineEmits(['update-enemy-health', 'update-character-health'])
+const emit = defineEmits(['update-enemy-health', 'update-character-health', 'gain-experience', 'delete-enemy'])
 
 // Full objects (not just the name) for the loadout detail panel, which also
 // shows each item/perk's description.
@@ -20,6 +23,20 @@ function entityOf(id) {
 
 function perkOf(id) {
     return props.perks.find(p => p.id === id) ?? null
+}
+
+// A loadout only references a perk's catalog id - the current rank/level is
+// a property of how many times the character actually owns that perk (their
+// own perks array can repeat the same id once per rank), not of the catalog
+// entry or the loadout reference itself. character.perks always arrives
+// populated (full Perk objects, not bare ids), so each entry is compared by
+// its own .id rather than assumed to already be one.
+function perkLevelLabel(id) {
+    const perk = perkOf(id)
+    if (!perk?.levels?.length) return ''
+    const count = props.character?.perks?.filter(p => (p?.id ?? p) === id).length ?? 0
+    const level = perk.levels[count - 1]
+    return level ? `Рівень ${count}/${perk.levels.length}: ${level.name}` : ''
 }
 
 // One shared health editor for every field, admin-enemy and player-character
@@ -96,9 +113,12 @@ watch(() => props.character?.id, () => {
                                         c.name }}: {{ c.value }}</div>
                                 </div>
                             </div>
+
+                            <DeleteButton class="ml-auto shrink-0" title="Видалити ворога з бою"
+                                @click="emit('delete-enemy')" />
                         </div>
 
-                        <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
+                        <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto styled-scroll pb-1">
                             <div v-for="h in selectedEnemy.health" :key="h.id" @click="selectHealth(h)"
                                 :class="selectedHealthId === h.id ? 'ring-2 ring-brand-accent-hover' : ''"
                                 class="shrink-0 p-1 rounded-lg md:hover:cursor-pointer">
@@ -124,25 +144,17 @@ watch(() => props.character?.id, () => {
                     <div class="h-full overflow-y-auto styled-scroll border-l-2 border-brand-surface pl-4 space-y-1">
 
                         <div class="text-xs text-brand-faint mt-2">Предмети:</div>
-                        <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                            <div v-for="id in selectedEnemy.entities" :key="id"
-                                class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                                <div class="font-semibold truncate">{{ entityOf(id)?.name ?? '?' }}</div>
-                                <div v-if="entityOf(id)?.description" class="text-brand-faint line-clamp-2">{{
-                                    entityOf(id).description }}</div>
-                            </div>
+                        <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
+                            <InventoryCard v-for="id in selectedEnemy.entities" :key="id"
+                                :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
                             <div v-if="!selectedEnemy.entities?.length" class="text-xs text-brand-faint shrink-0">—
                             </div>
                         </div>
 
                         <div class="text-xs text-brand-faint mt-1">Перки:</div>
-                        <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                            <div v-for="id in selectedEnemy.perks" :key="id"
-                                class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                                <div class="font-semibold truncate">{{ perkOf(id)?.name ?? '?' }}</div>
-                                <div v-if="perkOf(id)?.description" class="text-brand-faint line-clamp-2">{{
-                                    perkOf(id).description }}</div>
-                            </div>
+                        <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
+                            <InventoryCard v-for="id in selectedEnemy.perks" :key="id"
+                                :name="perkOf(id)?.name ?? '?'" :description="perkOf(id)?.description ?? ''" />
                             <div v-if="!selectedEnemy.perks?.length" class="text-xs text-brand-faint shrink-0">—</div>
                         </div>
 
@@ -176,6 +188,16 @@ watch(() => props.character?.id, () => {
                                     c.value }}</div>
                             </div>
                         </div>
+
+                        <div class="ml-auto shrink-0 flex items-center gap-2">
+                            <span class="text-sm text-brand-faint whitespace-nowrap">Рівень {{ character.level }} ·
+                                {{ character.experience }}/{{ character.experienceToLevelUp }}</span>
+                            <button @click="emit('gain-experience')" :disabled="experienceUpdating" :class="experienceUpdating
+                                ? 'bg-brand-muted text-brand-faint cursor-not-allowed'
+                                : 'bg-brand-accent text-brand-text md:hover:cursor-pointer md:hover:bg-brand-accent-hover'"
+                                class="shrink-0 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap">+1
+                                досвід</button>
+                        </div>
                     </div>
 
                     <!-- flex-1 min-h-0 bounds this row to whatever height is left
@@ -184,7 +206,7 @@ watch(() => props.character?.id, () => {
                      perks), and without this it would stretch the whole row
                      taller than the panel, pushing/clipping the profiles list
                      out of view entirely instead of just clipping itself. -->
-                    <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto auto-hide-scroll pb-1">
+                    <div class="flex-1 p-1 min-h-0 flex gap-4 overflow-x-auto styled-scroll pb-1">
 
                         <div v-for="h in character.health" :key="h.id" @click="selectHealth(h)"
                             :class="selectedHealthId === h.id ? 'ring-2 ring-brand-accent-hover' : ''"
@@ -221,24 +243,17 @@ watch(() => props.character?.id, () => {
                     <div class="text-sm font-semibold text-brand-faint">{{ selectedLoadout.name }}</div>
 
                     <div class="text-xs text-brand-faint mt-1">Предмети:</div>
-                    <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                        <div v-for="id in selectedLoadout.itemsIds" :key="id"
-                            class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                            <div class="font-semibold truncate">{{ entityOf(id)?.name ?? '?' }}</div>
-                            <div v-if="entityOf(id)?.description" class="text-brand-faint line-clamp-2">{{
-                                entityOf(id).description }}</div>
-                        </div>
+                    <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
+                        <InventoryCard v-for="id in selectedLoadout.itemsIds" :key="id"
+                            :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
                         <div v-if="!selectedLoadout.itemsIds?.length" class="text-xs text-brand-faint shrink-0">—</div>
                     </div>
 
                     <div class="text-xs text-brand-faint mt-2">Перки:</div>
-                    <div class="flex gap-1.5 overflow-x-auto auto-hide-scroll pb-1">
-                        <div v-for="id in selectedLoadout.perksIds" :key="id"
-                            class="shrink-0 w-32 bg-brand-surface rounded p-1.5 text-xs">
-                            <div class="font-semibold truncate">{{ perkOf(id)?.name ?? '?' }}</div>
-                            <div v-if="perkOf(id)?.description" class="text-brand-faint line-clamp-2">{{
-                                perkOf(id).description }}</div>
-                        </div>
+                    <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
+                        <InventoryCard v-for="id in selectedLoadout.perksIds" :key="id"
+                            :name="perkOf(id)?.name ?? '?'" :level="perkLevelLabel(id)"
+                            :description="perkOf(id)?.description ?? ''" />
                         <div v-if="!selectedLoadout.perksIds?.length" class="text-xs text-brand-faint shrink-0">—</div>
                     </div>
                 </div>

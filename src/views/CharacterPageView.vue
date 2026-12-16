@@ -5,6 +5,7 @@ import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon, UserGrou
 
 import { checkObjectFieldExisting } from '/utils/entityHelper'
 import { toNewCharacterObject } from '/utils/objects.dto';
+import { notify, notifySyncSuccess } from '/utils/notification';
 import { socket } from '@ws/webSocket';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useGameStore } from '@/stores/gameStore';
@@ -124,7 +125,16 @@ socket.on('character:updateDataNotify', (character) => {
     }
 
     state.character = toNewCharacterObject(character)
+    notifySyncSuccess()
 })
+
+// A dropped/failed/never-acked write used to leave characterIsUpdating stuck
+// true forever (every future edit silently no-opping) since the only thing
+// that ever reset it was a successful character:updateDataNotify. The ack
+// callback plus this timeout are the safety net: either one resets the flag
+// and, on failure, tells the player to retry instead of leaving them
+// clicking into what looks like a frozen sheet.
+const ACK_TIMEOUT_MS = 8000
 
 function flushUpdate() {
     if (state.characterIsUpdating || pendingFields.size === 0) return
@@ -134,8 +144,25 @@ function flushUpdate() {
     pendingFields.clear()
     pendingMessages = []
 
-    socket.emit('character:updateData', { id: state.character.id, ops, message })
     state.characterIsUpdating = true
+
+    let settled = false
+    const timeoutId = setTimeout(() => {
+        if (settled) return
+        settled = true
+        state.characterIsUpdating = false
+        notify({ message: 'Сервер не відповідає. Спробуйте ще раз.', type: 'error' })
+    }, ACK_TIMEOUT_MS)
+
+    socket.emit('character:updateData', { id: state.character.id, ops, message }, (ack) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeoutId)
+        state.characterIsUpdating = false
+        if (ack?.ok === false) {
+            notify({ message: 'Не вдалося зберегти зміни. Спробуйте ще раз.', type: 'error' })
+        }
+    })
 }
 
 // `message` is what shows up in the WS logs - the caller already knows exactly
