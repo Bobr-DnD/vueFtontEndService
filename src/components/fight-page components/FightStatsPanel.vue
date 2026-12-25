@@ -146,7 +146,8 @@ watch(() => props.character?.id, () => {
                         <div class="text-xs text-brand-faint mt-2">Предмети:</div>
                         <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
                             <InventoryCard v-for="id in selectedEnemy.entities" :key="id"
-                                :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
+                                :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''"
+                                :characteristics="entityOf(id)?.characteristics ?? {}" />
                             <div v-if="!selectedEnemy.entities?.length" class="text-xs text-brand-faint shrink-0">—
                             </div>
                         </div>
@@ -245,7 +246,8 @@ watch(() => props.character?.id, () => {
                     <div class="text-xs text-brand-faint mt-1">Предмети:</div>
                     <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
                         <InventoryCard v-for="id in selectedLoadout.itemsIds" :key="id"
-                            :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
+                            :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''"
+                            :characteristics="entityOf(id)?.characteristics ?? {}" />
                         <div v-if="!selectedLoadout.itemsIds?.length" class="text-xs text-brand-faint shrink-0">—</div>
                     </div>
 
