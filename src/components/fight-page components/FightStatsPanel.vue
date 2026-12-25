@@ -176,16 +176,16 @@ watch(() => props.character?.id, () => {
 
                 <div class="h-full flex flex-col gap-2">
                     <div class="flex gap-10 shrink-0 overflow-x-auto styled-scroll pb-1">
-                        <div class="flex items-center gap-3">
+                        <div class="shrink-0 flex items-center gap-3">
                             <img v-if="character.image" :src="character.image" :alt="character.name"
                                 class="w-10 h-10 rounded-full object-cover" />
-                            <span class="text-lg font-semibold">{{ character.name }}</span>
+                            <span class="text-lg font-semibold whitespace-nowrap">{{ character.name }}</span>
                         </div>
 
-                        <div class="space-y-1">
-                            <div class="text-sm font-semibold text-brand-faint">Характеристики</div>
+                        <div class="shrink-0 space-y-1">
+                            <div class="text-sm font-semibold text-brand-faint whitespace-nowrap">Характеристики</div>
                             <div class="flex gap-2">
-                                <div v-for="c in character.characteristics" :key="c.id" class="text-sm">{{ c.name }}: {{
+                                <div v-for="c in character.characteristics" :key="c.id" class="text-sm whitespace-nowrap">{{ c.name }}: {{
                                     c.value }}</div>
                             </div>
                         </div>
