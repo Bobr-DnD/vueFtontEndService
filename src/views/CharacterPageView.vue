@@ -104,19 +104,28 @@ watch(
 
 onBeforeUnmount(() => {
     socket.emit('session:disconnectCharacter', sessionId.value)
-    const events = ['session:join', 'character:updateDataNotify']
-    events.forEach(e => socket.off(e))
+    // Must pass the handler reference - socket.off(event) with no second
+    // argument removes EVERY listener for that event on the shared socket,
+    // not just this component's own (same footgun as EventEmitter.removeAllListeners).
+    // That used to also wipe out sessionStore's own character:updateDataNotify
+    // listener (registered once, for the whole session's lifetime) the first
+    // time this view ever unmounted, silently breaking character sync
+    // everywhere else (e.g. FightPageView) until a full page reload.
+    socket.off('session:join', onSessionJoin)
+    socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
 })
 
-socket.on('session:join', (session) => {
+function onSessionJoin(session) {
     if (session?.members?.some(member => member[0] === socket.id)) return
     socket.emit('session:connectCharacter', sessionId.value, characterId.value)
-})
+}
+
+socket.on('session:join', onSessionJoin)
 
 let pendingFields = new Set()
 let pendingMessages = []
 
-socket.on('character:updateDataNotify', (character) => {
+function onCharacterUpdateDataNotify(character) {
     state.characterIsUpdating = false
 
     if (pendingFields.size > 0) {
@@ -126,7 +135,9 @@ socket.on('character:updateDataNotify', (character) => {
 
     state.character = toNewCharacterObject(character)
     notifySyncSuccess()
-})
+}
+
+socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
 
 // A dropped/failed/never-acked write used to leave characterIsUpdating stuck
 // true forever (every future edit silently no-opping) since the only thing

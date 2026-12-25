@@ -91,7 +91,7 @@ watch(() => props.character?.id, () => {
 
 <template>
     <div
-        class="h-full p-3 bg-brand-base text-brand-text font-gothic rounded-xl border-2 border-brand-surface overflow-hidden">
+        class="h-full p-3 bg-brand-base text-brand-text font-gothic rounded-xl border-2 border-brand-surface">
 
         <template v-if="isAdmin">
             <template v-if="selectedEnemy">
@@ -174,7 +174,7 @@ watch(() => props.character?.id, () => {
             <div class="grid grid-cols-2 gap-4 h-full">
 
                 <div class="h-full flex flex-col gap-2">
-                    <div class="flex gap-10 shrink-0">
+                    <div class="flex gap-10 shrink-0 overflow-x-auto styled-scroll pb-1">
                         <div class="flex items-center gap-3">
                             <img v-if="character.image" :src="character.image" :alt="character.name"
                                 class="w-10 h-10 rounded-full object-cover" />
