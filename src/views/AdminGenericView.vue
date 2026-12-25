@@ -34,6 +34,7 @@ watch(reconnectCount, () => {
     </DesktopOnlyGate>
 
     <SideSladierSessionStatus v-if="!store.isLoading" :status="connected" :charactersIds="store.charactersIds"
-        :charactersOnlineIds="store.charactersOnlineIds" class="fixed inset-0 top-16 pointer-events-none" @click.stop />
+        :charactersOnlineIds="store.charactersOnlineIds" :characters="store.session?.characters ?? []"
+        class="fixed inset-0 top-16 pointer-events-none" @click.stop />
 
 </template>

@@ -6,7 +6,7 @@ import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon, UserGrou
 import { checkObjectFieldExisting } from '/utils/entityHelper'
 import { toNewCharacterObject } from '/utils/objects.dto';
 import { notify, notifySyncSuccess } from '/utils/notification';
-import { socket } from '@ws/webSocket';
+import { socket, connected } from '@ws/webSocket';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useGameStore } from '@/stores/gameStore';
 import { useFightStore } from '@/stores/fightStore';
@@ -32,6 +32,7 @@ import DiceLoader from '@/components/reusable/Loaders/DiceLoader.vue';
 import { CursorArrowRippleIcon } from '@heroicons/vue/24/outline';
 import LoadoutsPanel from '@/components/character-page components/LoadoutsPanel.vue';
 import DiceRollerModal from '@/components/character-page components/DiceRollerModal.vue';
+import SideSladierSessionStatus from '@/components/reusable/SideSladierSessionStatus.vue';
 
 const state = reactive({
     character: {},
@@ -267,6 +268,15 @@ function togglePicker(healthId) {
 
 <template>
     <SessionViewNavigtaion v-if="!sessionStore.isLoading" />
+
+    <!-- A fixed-position overlay, kept out of the loader/content v-if-v-else
+     pair below on purpose: v-else always binds to the nearest preceding
+     v-if, so having this element's own v-if sit between them silently
+     re-targets that v-else onto this condition instead of the loader's,
+     which made the entire page content stop rendering once loading finished. -->
+    <SideSladierSessionStatus v-if="!sessionStore.isLoading" :status="connected"
+        :charactersIds="sessionStore.charactersIds" :charactersOnlineIds="sessionStore.charactersOnlineIds"
+        :characters="sessionStore.session?.characters ?? []" class="fixed inset-0 top-16 pointer-events-none" @click.stop />
 
     <div v-if="sessionStore.isLoading" class="w-full h-full text-center py-6 flex flex-col gap-10 justify-center items-center">
         <DiceLoader />
