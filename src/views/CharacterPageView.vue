@@ -6,7 +6,7 @@ import { ChartBarIcon, SparklesIcon, BanknotesIcon, Square3Stack3DIcon, UserGrou
 import { checkObjectFieldExisting } from '/utils/entityHelper'
 import { toNewCharacterObject } from '/utils/objects.dto';
 import { notify, notifySyncSuccess } from '/utils/notification';
-import { socket } from '@ws/webSocket';
+import { socket, connected } from '@ws/webSocket';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useGameStore } from '@/stores/gameStore';
 import { useFightStore } from '@/stores/fightStore';
@@ -32,6 +32,7 @@ import DiceLoader from '@/components/reusable/Loaders/DiceLoader.vue';
 import { CursorArrowRippleIcon } from '@heroicons/vue/24/outline';
 import LoadoutsPanel from '@/components/character-page components/LoadoutsPanel.vue';
 import DiceRollerModal from '@/components/character-page components/DiceRollerModal.vue';
+import SideSladierSessionStatus from '@/components/reusable/SideSladierSessionStatus.vue';
 
 const state = reactive({
     character: {},
@@ -104,19 +105,28 @@ watch(
 
 onBeforeUnmount(() => {
     socket.emit('session:disconnectCharacter', sessionId.value)
-    const events = ['session:join', 'character:updateDataNotify']
-    events.forEach(e => socket.off(e))
+    // Must pass the handler reference - socket.off(event) with no second
+    // argument removes EVERY listener for that event on the shared socket,
+    // not just this component's own (same footgun as EventEmitter.removeAllListeners).
+    // That used to also wipe out sessionStore's own character:updateDataNotify
+    // listener (registered once, for the whole session's lifetime) the first
+    // time this view ever unmounted, silently breaking character sync
+    // everywhere else (e.g. FightPageView) until a full page reload.
+    socket.off('session:join', onSessionJoin)
+    socket.off('character:updateDataNotify', onCharacterUpdateDataNotify)
 })
 
-socket.on('session:join', (session) => {
+function onSessionJoin(session) {
     if (session?.members?.some(member => member[0] === socket.id)) return
     socket.emit('session:connectCharacter', sessionId.value, characterId.value)
-})
+}
+
+socket.on('session:join', onSessionJoin)
 
 let pendingFields = new Set()
 let pendingMessages = []
 
-socket.on('character:updateDataNotify', (character) => {
+function onCharacterUpdateDataNotify(character) {
     state.characterIsUpdating = false
 
     if (pendingFields.size > 0) {
@@ -126,7 +136,9 @@ socket.on('character:updateDataNotify', (character) => {
 
     state.character = toNewCharacterObject(character)
     notifySyncSuccess()
-})
+}
+
+socket.on('character:updateDataNotify', onCharacterUpdateDataNotify)
 
 // A dropped/failed/never-acked write used to leave characterIsUpdating stuck
 // true forever (every future edit silently no-opping) since the only thing
@@ -256,6 +268,15 @@ function togglePicker(healthId) {
 
 <template>
     <SessionViewNavigtaion v-if="!sessionStore.isLoading" />
+
+    <!-- A fixed-position overlay, kept out of the loader/content v-if-v-else
+     pair below on purpose: v-else always binds to the nearest preceding
+     v-if, so having this element's own v-if sit between them silently
+     re-targets that v-else onto this condition instead of the loader's,
+     which made the entire page content stop rendering once loading finished. -->
+    <SideSladierSessionStatus v-if="!sessionStore.isLoading" :status="connected"
+        :charactersIds="sessionStore.charactersIds" :charactersOnlineIds="sessionStore.charactersOnlineIds"
+        :characters="sessionStore.session?.characters ?? []" class="fixed inset-0 top-16 pointer-events-none" @click.stop />
 
     <div v-if="sessionStore.isLoading" class="w-full h-full text-center py-6 flex flex-col gap-10 justify-center items-center">
         <DiceLoader />

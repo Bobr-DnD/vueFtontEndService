@@ -91,7 +91,7 @@ watch(() => props.character?.id, () => {
 
 <template>
     <div
-        class="h-full p-3 bg-brand-base text-brand-text font-gothic rounded-xl border-2 border-brand-surface overflow-hidden">
+        class="h-full p-3 bg-brand-base text-brand-text font-gothic rounded-xl border-2 border-brand-surface">
 
         <template v-if="isAdmin">
             <template v-if="selectedEnemy">
@@ -146,7 +146,8 @@ watch(() => props.character?.id, () => {
                         <div class="text-xs text-brand-faint mt-2">Предмети:</div>
                         <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
                             <InventoryCard v-for="id in selectedEnemy.entities" :key="id"
-                                :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
+                                :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''"
+                                :characteristics="entityOf(id)?.characteristics ?? {}" />
                             <div v-if="!selectedEnemy.entities?.length" class="text-xs text-brand-faint shrink-0">—
                             </div>
                         </div>
@@ -174,17 +175,17 @@ watch(() => props.character?.id, () => {
             <div class="grid grid-cols-2 gap-4 h-full">
 
                 <div class="h-full flex flex-col gap-2">
-                    <div class="flex gap-10 shrink-0">
-                        <div class="flex items-center gap-3">
+                    <div class="flex gap-10 shrink-0 overflow-x-auto styled-scroll pb-1">
+                        <div class="shrink-0 flex items-center gap-3">
                             <img v-if="character.image" :src="character.image" :alt="character.name"
                                 class="w-10 h-10 rounded-full object-cover" />
-                            <span class="text-lg font-semibold">{{ character.name }}</span>
+                            <span class="text-lg font-semibold whitespace-nowrap">{{ character.name }}</span>
                         </div>
 
-                        <div class="space-y-1">
-                            <div class="text-sm font-semibold text-brand-faint">Характеристики</div>
+                        <div class="shrink-0 space-y-1">
+                            <div class="text-sm font-semibold text-brand-faint whitespace-nowrap">Характеристики</div>
                             <div class="flex gap-2">
-                                <div v-for="c in character.characteristics" :key="c.id" class="text-sm">{{ c.name }}: {{
+                                <div v-for="c in character.characteristics" :key="c.id" class="text-sm whitespace-nowrap">{{ c.name }}: {{
                                     c.value }}</div>
                             </div>
                         </div>
@@ -245,7 +246,8 @@ watch(() => props.character?.id, () => {
                     <div class="text-xs text-brand-faint mt-1">Предмети:</div>
                     <div class="flex gap-1.5 overflow-x-auto styled-scroll pb-1">
                         <InventoryCard v-for="id in selectedLoadout.itemsIds" :key="id"
-                            :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''" />
+                            :name="entityOf(id)?.name ?? '?'" :description="entityOf(id)?.description ?? ''"
+                            :characteristics="entityOf(id)?.characteristics ?? {}" />
                         <div v-if="!selectedLoadout.itemsIds?.length" class="text-xs text-brand-faint shrink-0">—</div>
                     </div>
 

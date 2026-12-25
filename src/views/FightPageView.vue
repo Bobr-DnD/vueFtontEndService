@@ -49,8 +49,20 @@ const moveModeActive = ref(false)
 const RETRY_DELAY_MS = 300
 const RETRY_LIMIT = 5
 
+// Neither retry chain below was ever cancelled on unmount - a retry
+// scheduled on one visit to this view could still fire after the player
+// navigated away and (possibly) back, racing its own stale attempt against a
+// freshly-mounted instance's. One "is this instance still active" flag
+// guards both: a pending setTimeout checks it before scheduling the next
+// attempt, and an ack that arrives just after unmount is simply ignored
+// instead of acting on stale route params or popping an error toast for a
+// view that's no longer showing.
+let isActive = true
+
 function doJoin(attempt = 0) {
+    if (!isActive) return
     fightStore.joinFight(sessionId.value, isGM.value ? fightIdParam.value : null, (ack) => {
+        if (!isActive) return
         if (ack?.ok === false && attempt < RETRY_LIMIT) {
             setTimeout(() => doJoin(attempt + 1), RETRY_DELAY_MS)
             return
@@ -67,12 +79,14 @@ function doJoin(attempt = 0) {
 // member's userId stays null, so the server never adds this character as a
 // fight participant and never recognizes moves as "your own token".
 function connectThenJoin(attempt = 0) {
+    if (!isActive) return
     if (!characterId.value) {
         doJoin()
         return
     }
 
     socket.emit('session:connectCharacter', sessionId.value, characterId.value, (ack) => {
+        if (!isActive) return
         if (ack?.ok === false && attempt < RETRY_LIMIT) {
             setTimeout(() => connectThenJoin(attempt + 1), RETRY_DELAY_MS)
             return
@@ -93,6 +107,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+    isActive = false
     fightStore.leaveFight()
     if (characterId.value) socket.emit('session:disconnectCharacter', sessionId.value)
 })

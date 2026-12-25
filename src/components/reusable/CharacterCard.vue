@@ -13,7 +13,8 @@ const props = defineProps({
     online: {
         type: Boolean,
         default: false
-    }
+    },
+    showHeader: { type: Boolean, default: true } // false to skip the image+name block (e.g. a caller already shows the name elsewhere)
 })
 
 const sessionId = useRoute().params.sessionId
@@ -21,9 +22,9 @@ const sessionId = useRoute().params.sessionId
 </script>
 
 <template>
-    <div
-        class="rounded-xl border-4 border-brand-base font-gothic text-lg text-brand-text h-fit min-h-96 w-full max-w-sm flex flex-col gap-3">
-        <div class="w-full flex flex-col items-center gap-3">
+    <div class="rounded-xl border-4 border-brand-base font-gothic text-lg text-brand-text h-fit w-full max-w-sm flex flex-col gap-3"
+        :class="showHeader ? 'min-h-96' : ''">
+        <div v-if="showHeader" class="w-full flex flex-col items-center gap-3">
 
             <RouterLink v-if="props.routing" :to="'/session/' + sessionId + '/character/' + props.character.id"
                 class="w-full relative inline-block">
@@ -63,9 +64,19 @@ const sessionId = useRoute().params.sessionId
                 class="grid auto-rows-max w-full max-w-xs grid-cols-2 items-center justify-items-center mb-3 border-y-2 border-brand-accent rounded-md">
                 <div>Рівень: {{ props.character.level }}</div>
                 <div>Досвід: {{ props.character.experience }}/{{ props.character.experienceToLevelUp }}</div>
-                <div class="col-span-2" v-for="h in props.character.health" :key="h.id">{{ h.name }}: {{ h.value
-                    }}/{{ h.max }}
+                <div class="col-span-2">
+                    <div class="flex flex-wrap items-center justify-start">
+                        <div class="grow"
+                            v-for="h in props.character.health" :key="h.id">
+                            <div class="text-center border-2 rounded-md border-brand-base">
+                                {{ h.name }}: {{ h.value
+                                }}/{{ h.max }}
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
+
             </div>
         </div>
 
@@ -73,9 +84,9 @@ const sessionId = useRoute().params.sessionId
         <div v-if="!props.routing" class="border-b-2 border-brand-accent-hover rounded-lg mb-4">
             <div class="text-center border-t-2 border-brand-accent-hover rounded-lg">Характеристики:</div>
             <div class="flex flex-wrap items-center justify-start">
-                <div class="p-2 grow" v-for="c, index in props.character.characteristics"
-                    :key="Math.random().toString(24).slice(2)">
-                    <div class="p-1 text-center border-2 rounded-md border-brand-base">{{ index }} - {{ c }}</div>
+                <div class="grow" v-for="value, index in props.character.characteristics" :key="value.id">
+                    <div class="text-center border-2 rounded-md border-brand-base">{{ value.name }} — {{ value.value
+                        }}</div>
                 </div>
             </div>
         </div>
