@@ -76,6 +76,13 @@ const sessionId = useRoute().params.sessionId
             Логи
         </RouterLink>
 
+        <RouterLink :to="'/admin/' + sessionId + '/lore'"
+            class="relative text-brand-accent-hover font-semibold tracking-wide
+           after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-0 after:h-[3px]
+           after:bg-brand-accent-hover md:hover:after:w-full after:transition-[width] after:duration-400 after:ease-out">
+            Лор
+        </RouterLink>
+
         <RouterLink :to="'/admin/' + sessionId + '/fight'" class="relative text-brand-accent-hover text-brand-accent-hover font-semibold tracking-wide
            after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-0 after:h-[3px]
            after:bg-brand-accent-hover md:hover:after:w-full after:transition-[width] after:duration-400 after:ease-out">

@@ -31,6 +31,12 @@ const sessionId = useRoute().params.sessionId
            after:bg-brand-accent-hover md:hover:after:w-full after:transition-[width] after:duration-400 after:ease-out">
             Список персонажів
         </RouterLink>
+
+        <RouterLink :to="'/session/' + sessionId + '/lore'" class="relative text-brand-accent-hover font-semibold tracking-wide
+           after:content-[''] after:absolute after:-bottom-1 after:left-0 after:w-0 after:h-[3px]
+           after:bg-brand-accent-hover md:hover:after:w-full after:transition-[width] after:duration-400 after:ease-out">
+            Лор
+        </RouterLink>
     </nav>
 
 </template>

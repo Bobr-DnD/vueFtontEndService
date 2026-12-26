@@ -91,6 +91,8 @@ export function toNewSession(session){
     id: session.id ?? 'new',
     name: session.name ?? '',
     image: session.image ?? '',
+    lorePdfUrl: session.lorePdfUrl ?? null,
+    loreUpdatedAt: session.loreUpdatedAt ?? null,
     theme: toNewTheme(session.theme),
     customFields: session.customFields ?? [],
     sharedFields: session.sharedFields ?? [],
