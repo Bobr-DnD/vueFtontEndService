@@ -5,6 +5,7 @@ import { useSessionStore } from '@/stores/sessionStore';
 import RepositoryFactory from '@http/RepositoryFactory';
 import { asyncHandler } from '@utils/asyncHandler';
 import { notify } from '@utils/notification';
+import { socket } from '@ws/webSocket';
 
 import MasterPageNavigation from '@/components/navigations/MasterPageNavigation.vue';
 import PdfEditor from '@/components/reusable/PdfEditor.vue';
@@ -39,6 +40,11 @@ async function updateLore(value) {
 
     sessionStore.session.lorePdfUrl = value
     sessionStore.session.loreUpdatedAt = updatedAt
+    // This page saves independently of sessionStore.saveSession() (see the
+    // note above), which is also where the "tell everyone else in the room
+    // to refresh" emit normally happens - without this, only the admin's own
+    // tab would see the update until a player happened to reload the page.
+    socket.emit('session:updateDataNotify', sessionId)
     notify({ message: value ? 'Лор оновлено' : 'Лор видалено', type: 'success' })
 }
 

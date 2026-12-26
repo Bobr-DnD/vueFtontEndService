@@ -19,6 +19,8 @@ import FightPageView from "@/views/FightPageView.vue";
 import ColorSchemaTestView from "@/views/ColorSchemaTestView.vue";
 import LorePageEditor from "@/views/LorePageEditor.vue";
 import LorePageView from "@/views/LorePageView.vue";
+import JournalPageEditor from "@/views/JournalPageEditor.vue";
+import JournalPageView from "@/views/JournalPageView.vue";
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -83,6 +85,11 @@ const router = createRouter({
                     component: LorePageEditor
                 },
                 {
+                    path: 'journal',
+                    name: 'journal_editor',
+                    component: JournalPageEditor
+                },
+                {
                     path: 'fight',
                     name: 'fight_editor',
                     component: AdminFightEditor
@@ -118,6 +125,11 @@ const router = createRouter({
                     path: 'lore',
                     name: 'session_lore',
                     component: LorePageView
+                },
+                {
+                    path: 'journal',
+                    name: 'session_journal',
+                    component: JournalPageView
                 }
             ]
         },

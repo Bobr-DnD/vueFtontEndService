@@ -93,6 +93,7 @@ export function toNewSession(session){
     image: session.image ?? '',
     lorePdfUrl: session.lorePdfUrl ?? null,
     loreUpdatedAt: session.loreUpdatedAt ?? null,
+    chapters: session.chapters ?? [],
     theme: toNewTheme(session.theme),
     customFields: session.customFields ?? [],
     sharedFields: session.sharedFields ?? [],
